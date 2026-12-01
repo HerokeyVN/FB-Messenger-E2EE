@@ -128,6 +128,7 @@ export class ClientController {
   private userId: string = "";
   private readonly outgoingE2EECache = new OutboundMessageCache();
   private e2eeUploadConfig: MediaUploadConfig | null = null;
+  private appStatePath?: string;
 
   private readonly eventMapper: EventMapper;
   private readonly dgwHandler: DGWHandler;
@@ -172,6 +173,10 @@ export class ClientController {
 
   public async connect(authConfig: AuthConfig, sessionStorePath?: string): Promise<{ userId: string }> {
     const appState = await this.authService.readAppState(authConfig);
+    this.appStatePath = authConfig.appStatePath;
+    if (this.appStatePath) {
+      this.authService.seedPersistedAppState(this.appStatePath, appState);
+    }
     const api = await this.gateway.login(appState);
     this.gateway.configure(api);
 
@@ -189,6 +194,7 @@ export class ClientController {
     }
 
     this.api = api;
+    this.watchAppState(api);
 
     void listenAction(this.getActionContext());
 
@@ -205,8 +211,35 @@ export class ClientController {
     this.e2eeSocket = null;
 
     if (!this.api) return;
+    await this.persistAppState(this.api);
     this.gateway.stop(this.api);
     this.api = null;
+  }
+
+  /**
+   * Facebook rotates session cookies while the client runs; follow the
+   * rotations and write them back to the appState file so the next
+   * start does not reuse a stale snapshot.
+   */
+  private watchAppState(api: FCAApi): void {
+    if (!this.appStatePath) return;
+    void this.persistAppState(api);
+    (api as any).onAppStateChange?.(() => {
+      void this.persistAppState(api);
+    });
+  }
+
+  private async persistAppState(api: FCAApi): Promise<void> {
+    if (!this.appStatePath) return;
+    try {
+      const cookies = api.getAppState?.() ?? [];
+      const updated = await this.authService.persistAppState(this.appStatePath, cookies as unknown[]);
+      if (updated) {
+        logger.info("ClientController", "Persisted rotated appState cookies");
+      }
+    } catch (err) {
+      logger.warn("ClientController", "Failed to persist appState:", err);
+    }
   }
 
   // E2EE

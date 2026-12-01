@@ -58,7 +58,7 @@ import {
   encodeRevokeMessage,
 } from "../message/message-builder.ts";
 import type { ReplyToMeta } from "../message/builders/message-application.ts";
-import { probeImageSize } from "../../utils/image-size.ts";
+import { probeImageSize, trimPngTrailingData } from "../../utils/image-size.ts";
 import type { RawPreKeyBundle } from "../../models/e2ee.ts";
 import type { MediaUploadConfig, MmsTypeStr } from "../../models/media.ts";
 import { uploadMedia } from "../media/media-upload.ts";
@@ -354,7 +354,9 @@ export class E2EEClient {
     refreshConfig?: () => Promise<MediaUploadConfig>,
   ): Promise<E2EEEncryptMediaResult> {
     const mmsTypeStr = MmsType[type] as MmsTypeStr;
-    const encrypted = encryptMedia(data, type);
+    // Normalize PNG uploads to end exactly at IEND (see trimPngTrailingData).
+    const plainData = type === "image" ? trimPngTrailingData(data) : data;
+    const encrypted = encryptMedia(plainData, type);
     const uploaded = await uploadMedia(uploadConfig, encrypted.dataToUpload, encrypted.fileEncSHA256, mmsTypeStr, {
       refreshConfig,
     });
@@ -364,13 +366,13 @@ export class E2EEClient {
     // Native clients always carry pixel dimensions (+ a downloadable
     // thumbnail built from them); without dimensions the receiving client
     // cannot render the photo and drops it. Probe headers for images.
-    const probed = type === "image" ? probeImageSize(data) : undefined;
+    const probed = type === "image" ? probeImageSize(plainData) : undefined;
 
     // Native clients attach the JPEG scan segmentation + sidecar to every
     // image transport; the receiving client drops images without them.
     let scanFields: { scansSidecar: Buffer; scanLengths: number[] } | undefined;
     if (type === "image") {
-      const scanLengths = jpegScanLengths(data);
+      const scanLengths = jpegScanLengths(plainData);
       if (scanLengths) {
         const { iv, macKey } = expandMediaKey(encrypted.mediaKey, "image");
         scanFields = {

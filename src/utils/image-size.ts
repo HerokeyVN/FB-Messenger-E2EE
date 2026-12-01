@@ -88,3 +88,27 @@ function webpSize(d: Buffer): ImageSize | undefined {
   }
   return undefined;
 }
+
+/**
+ * Return the PNG with any trailing bytes after the IEND chunk removed.
+ * Some clients refuse to display PNGs that carry extra data after IEND,
+ * so image uploads are normalized to end exactly at IEND. Non-PNG input
+ * (or a PNG whose chunk walk fails) is returned unchanged.
+ */
+export function trimPngTrailingData(data: Buffer): Buffer {
+  const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (data.length < 8 || !SIGNATURE.every((b, i) => data[i] === b)) return data;
+
+  let offset = 8;
+  while (offset + 12 <= data.length) {
+    const length = data.readUInt32BE(offset);
+    const type = data.toString("ascii", offset + 4, offset + 8);
+    const chunkEnd = offset + 12 + length;
+    if (chunkEnd > data.length) return data;
+    if (type === "IEND") {
+      return chunkEnd < data.length ? data.subarray(0, chunkEnd) : data;
+    }
+    offset = chunkEnd;
+  }
+  return data;
+}

@@ -27,7 +27,7 @@ export class FacebookE2EESocket extends EventEmitter {
         // Add chat specific query params if needed
         wsUrl.searchParams.set("cid", "client-" + Date.now());
 
-        const UserAgentStr = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+        const UserAgentStr = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.8103.38 Safari/537.36";
 
         const wsHeaders: Record<string, string> = {
           "Origin": "https://www.facebook.com",

@@ -431,7 +431,7 @@ export class ClientController {
     await dgw.connect({
       endpoints,
       cookieHeader,
-      userAgent: process.env.FB_DGW_UA || "Mozilla/5.0",
+      userAgent: process.env.FB_DGW_UA || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.8103.38 Safari/537.36",
       origin: process.env.FB_DGW_ORIGIN || "https://www.facebook.com",
       referer: process.env.FB_DGW_REFERER || "https://www.facebook.com/",
       acceptLanguage: process.env.FB_DGW_ACCEPT_LANGUAGE || "en-US,en;q=0.9",

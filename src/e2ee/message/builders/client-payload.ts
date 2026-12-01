@@ -27,7 +27,7 @@ export function encodeClientPayload(opts: ClientPayloadOptions): Buffer {
     .string(3, "000") // mcc
     .string(4, "000") // mnc
     .string(5, "") // osVersion
-    .string(6, "Linux") // manufacturer (OSName)
+    .string(6, "Windows") // manufacturer (OSName)
     .string(7, "Chrome") // device (BrowserName)
     .string(8, "") // osBuildNumber
     .varint(10, 3)    // releaseChannel = DEBUG
@@ -35,7 +35,7 @@ export function encodeClientPayload(opts: ClientPayloadOptions): Buffer {
     .string(12, "en") // localeCountry
     .build();
 
-  const UserAgentStr = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+  const UserAgentStr = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.8103.38 Safari/537.36";
 
   // ClientPayload
   let w = new ProtoWriter()

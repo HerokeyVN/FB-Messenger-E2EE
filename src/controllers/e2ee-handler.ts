@@ -171,7 +171,7 @@ export class E2EEHandler {
       }
       this.sendAck(node);
     } catch (err) {
-      logger.error("E2EEHandler", "Decryption failed:", err);
+      logger.debug("E2EEHandler", "Decryption failed:", (err as Error).message);
       await this.maybeSendRetryReceipt(node, senderJid, chatJid, err);
       this.sendAck(node);
       this.eventMapper.emitMappedEvent({

@@ -353,7 +353,7 @@ export async function decryptGroup(
       }
     }
 
-    logger.error("signal-manager", `groupDecrypt failed: ${primaryErr.message} (op: ${primaryErr.operation})`);
+    logger.debug("signal-manager", `groupDecrypt failed: ${primaryErr.message} (op: ${primaryErr.operation})`);
     throw primaryErr;
   }
 }

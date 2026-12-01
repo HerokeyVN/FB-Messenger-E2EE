@@ -8,7 +8,9 @@ const isDebug = !!process.env.DEBUG || process.env.NODE_ENV === "development";
 
 export const logger = {
   info: (...args: any[]) => {
-    console.log(...args);
+    if (isDebug) {
+      console.log(...args);
+    }
   },
   debug: (...args: any[]) => {
     if (isDebug) {

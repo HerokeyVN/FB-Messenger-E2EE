@@ -28,6 +28,12 @@ regular image/video events with `viewOnce: true` and an
 `ephemeralType` of VIEW_ONCE, ALLOW_REPLAY or KEEP_IN_CHAT; the media
 payload has the same shape as a normal media message.
 
+To send view-once media on an E2EE DM thread, pass `viewOnce: true` to
+`sendImage` or `sendVideo`, or set it per attachment in `sendFiles`.
+The media is wrapped as ephemeral media and receiving clients present
+it as view-once. The flag is ignored for audio, documents and
+non-E2EE threads.
+
 ### `sendImage`
 ```typescript
 await client.sendImage({

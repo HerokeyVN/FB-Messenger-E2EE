@@ -47,6 +47,9 @@ export type {
 } from "../../models/e2ee.ts";
 import {
   encodeMessageApplication,
+  encodeArmadilloMessageApplication,
+  encodeRavenImageMessage,
+  encodeRavenVideoMessage,
   encodeMessageTransport,
   MessageBuilder,
   encodeTextMessage,
@@ -431,5 +434,8 @@ export class E2EEClient {
   buildEditMessage = encodeEditMessage;
   buildRevokeMessage = encodeRevokeMessage;
   buildMessageApplication = encodeMessageApplication;
+  buildArmadilloMessageApplication = encodeArmadilloMessageApplication;
+  buildRavenImageMessage = encodeRavenImageMessage;
+  buildRavenVideoMessage = encodeRavenVideoMessage;
   buildMessageTransport = encodeMessageTransport;
 }

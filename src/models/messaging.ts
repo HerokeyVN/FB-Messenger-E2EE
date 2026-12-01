@@ -43,6 +43,12 @@ export interface SendMediaInput {
   groupId?: string;
   groupSize?: number;
   groupIndex?: number;
+  /**
+   * Send an E2EE image/video as an ephemeral view-once message
+   * (Armadillo Raven). Applies to DM sends; ignored for audio,
+   * documents and non-E2EE threads.
+   */
+  viewOnce?: boolean;
 }
 
 /** A single attachment item inside a multi-attachment message. */
@@ -58,6 +64,8 @@ export interface SendAttachmentItem {
   seconds?: number;
   /** Whether audio should be sent as push-to-talk/voice. */
   ptt?: boolean;
+  /** Send an E2EE image/video as an ephemeral view-once message. */
+  viewOnce?: boolean;
 }
 
 /**

@@ -293,6 +293,11 @@ export function encodeImageSubProtocol(m: MediaFields): Buffer {
   return encodeMediaSubProtocol(encodeImageTransportPayload(m));
 }
 
+/** Encode the WACommon.SubProtocol carrying a single video media transport. */
+export function encodeVideoSubProtocol(m: MediaFields): Buffer {
+  return encodeMediaSubProtocol(encodeVideoTransportPayload(m));
+}
+
 /** Encode a ConsumerApplication image message. */
 export function encodeImageMessage(m: MediaFields): Buffer {
   let w = new ProtoWriter().bytes(1, encodeImageSubProtocol(m));

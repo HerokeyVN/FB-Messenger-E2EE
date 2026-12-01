@@ -132,3 +132,15 @@ export function encodeMessageApplication(
   return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo, group);
 }
 
+export function encodeArmadilloMessageApplication(
+  armadilloAppBytes: Buffer,
+  replyTo?: ReplyToMeta,
+  group?: GroupMeta
+): {
+  messageApp: Buffer;
+  frankingKey: Buffer;
+  frankingTag: Buffer;
+} {
+  return encodeApplication(7, armadilloAppBytes, FB_ARMADILLO_MESSAGE_VERSION, replyTo, group);
+}
+

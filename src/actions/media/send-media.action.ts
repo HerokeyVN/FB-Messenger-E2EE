@@ -32,6 +32,7 @@ async function sendE2EEMediaDM(
   input: SendMediaInput,
   mediaType: MediaTypeKey,
   buildMessage: (fields: Record<string, unknown>) => Buffer,
+  buildViewOnceMessage?: (fields: Record<string, unknown>) => Buffer,
 ): Promise<Record<string, unknown>> {
   const e2eeSocket = ctx.requireE2EESocket();
   if (input.threadId.includes("@g.us") || input.threadId.includes(".g.")) {
@@ -61,20 +62,23 @@ async function sendE2EEMediaDM(
   const mediaFields = { ...media.mediaFields } as Record<string, unknown>;
   if (input.width !== undefined) mediaFields.width = input.width;
   if (input.height !== undefined) mediaFields.height = input.height;
-  const consumerApp = buildMessage(mediaFields);
-  const { messageApp, frankingTag } = e2eeClient.buildMessageApplication(
-    consumerApp,
-    input.replyToMessageId
-      ? {
-          messageId: input.replyToMessageId,
-          chatJid: toJid,
-          senderJid: input.replyToSenderJid ?? toJid,
-        }
-      : undefined,
-    input.groupId !== undefined && input.groupSize !== undefined && input.groupIndex !== undefined
-      ? { groupId: input.groupId, groupSize: input.groupSize, groupIndex: input.groupIndex }
-      : undefined,
-  );
+  const replyTo = input.replyToMessageId
+    ? {
+        messageId: input.replyToMessageId,
+        chatJid: toJid,
+        senderJid: input.replyToSenderJid ?? toJid,
+      }
+    : undefined;
+  const group = input.groupId !== undefined && input.groupSize !== undefined && input.groupIndex !== undefined
+    ? { groupId: input.groupId, groupSize: input.groupSize, groupIndex: input.groupIndex }
+    : undefined;
+  // View-once media travels as an Armadillo Raven message instead of a
+  // consumer media message; upload, fanout and transport are identical.
+  const useViewOnce = Boolean(input.viewOnce && buildViewOnceMessage);
+  const appBytes = useViewOnce ? buildViewOnceMessage!(mediaFields) : buildMessage(mediaFields);
+  const { messageApp, frankingTag } = useViewOnce
+    ? e2eeClient.buildArmadilloMessageApplication(appBytes, replyTo, group)
+    : e2eeClient.buildMessageApplication(appBytes, replyTo, group);
 
   // Native Messenger media DMs carry a backup directive (UPSERT) in the
   // transport ancillary; the official app's mailbox ingest relies on it and
@@ -147,7 +151,7 @@ export async function sendImageAction(ctx: ActionContext, input: SendMediaInput)
   const e2eeConnected = !!ctx.e2eeHandler && !!ctx.e2eeService.getClient();
 
   if (e2eeConnected && isE2EE) {
-    return sendE2EEMediaDM(ctx, input, "image", (fields) => ctx.e2eeService.getClient().buildImageMessage({ ...fields as unknown as MediaFields, caption: input.caption }));
+    return sendE2EEMediaDM(ctx, input, "image", (fields) => ctx.e2eeService.getClient().buildImageMessage({ ...fields as unknown as MediaFields, caption: input.caption }), (fields) => ctx.e2eeService.getClient().buildRavenImageMessage(fields as unknown as MediaFields));
   }
   return ctx.mediaService.sendImage(ctx.requireApi(), input);
 }
@@ -157,7 +161,7 @@ export async function sendVideoAction(ctx: ActionContext, input: SendMediaInput)
   const e2eeConnected = !!ctx.e2eeHandler && !!ctx.e2eeService.getClient();
 
   if (e2eeConnected && isE2EE) {
-    return sendE2EEMediaDM(ctx, input, "video", (fields) => ctx.e2eeService.getClient().buildVideoMessage({ ...fields as unknown as MediaFields, caption: input.caption }));
+    return sendE2EEMediaDM(ctx, input, "video", (fields) => ctx.e2eeService.getClient().buildVideoMessage({ ...fields as unknown as MediaFields, caption: input.caption }), (fields) => ctx.e2eeService.getClient().buildRavenVideoMessage(fields as unknown as MediaFields));
   }
   return ctx.mediaService.sendVideo(ctx.requireApi(), input);
 }
@@ -218,6 +222,7 @@ export async function sendFilesAction(
         height: att.height,
         seconds: att.seconds,
         ptt: att.ptt,
+        viewOnce: att.viewOnce,
         groupId: batchGroupId,
         groupSize: batchGroupId ? input.attachments.length : undefined,
         groupIndex: batchGroupId ? i : undefined,

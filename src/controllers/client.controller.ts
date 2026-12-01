@@ -218,6 +218,31 @@ export class ClientController {
   }
 
   public async connectE2EE(deviceStorePath: string, userId: string): Promise<void> {
+    // A stored device ID can go stale when the server drops or
+    // reissues the registration; the connect then fails even though
+    // the identity and session material are still valid. Recover in
+    // stages: retry once with the stored ID (transient failures),
+    // then drop ONLY the device ID so the next attempt re-registers,
+    // keeping everything else in the store intact.
+    const peek = await DeviceStore.fromFile(deviceStorePath);
+    const hadStoredDeviceId = Boolean(peek.jidDevice);
+    try {
+      await this.connectE2EEOnce(deviceStorePath, userId);
+    } catch (firstError) {
+      if (!hadStoredDeviceId) throw firstError;
+      logger.warn("ClientController", "E2EE connect failed with a stored device ID; retrying once:", firstError);
+      try {
+        await this.connectE2EEOnce(deviceStorePath, userId);
+      } catch {
+        logger.warn("ClientController", "Stored device ID still rejected; clearing it and re-registering");
+        const ds = await DeviceStore.fromFile(deviceStorePath);
+        ds.clearDeviceId();
+        await this.connectE2EEOnce(deviceStorePath, userId);
+      }
+    }
+  }
+
+  private async connectE2EEOnce(deviceStorePath: string, userId: string): Promise<void> {
     this.userId = userId;
     const ds = await DeviceStore.fromFile(deviceStorePath);
     this.activeDeviceStore = ds;

@@ -92,6 +92,35 @@ describe("DeviceStore", () => {
     });
   });
 
+  describe("device ID lifecycle", () => {
+    it("clearDeviceId drops only the device ID and persists the change", async () => {
+      store.jidDevice = 472;
+      store.jidUser = "1001";
+      (store as any).saveToFile();
+      const uuid = store.facebookUUID;
+      const regId = store.registrationId;
+      const identity = store.getIdentityPrivateKey().toString("base64");
+
+      store.clearDeviceId();
+
+      expect(store.jidDevice).toBeUndefined();
+      expect(store.facebookUUID).toBe(uuid);
+      expect(store.registrationId).toBe(regId);
+      expect(store.getIdentityPrivateKey().toString("base64")).toBe(identity);
+
+      const reloaded = await DeviceStore.fromFile(testPath);
+      expect(reloaded.jidDevice).toBeUndefined();
+      expect(reloaded.jidUser).toBe("1001");
+      expect(reloaded.facebookUUID).toBe(uuid);
+    });
+
+    it("clearDeviceId is a no-op when no device ID is stored", () => {
+      expect(store.jidDevice).toBeUndefined();
+      store.clearDeviceId();
+      expect(store.jidDevice).toBeUndefined();
+    });
+  });
+
   describe("identity and in-memory protocol maps", () => {
     it("should save identities, detect changes, and enforce trust-on-first-use", async () => {
       const address = ProtocolAddress.new("1001", 2);

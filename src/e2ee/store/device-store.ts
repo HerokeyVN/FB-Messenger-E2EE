@@ -132,6 +132,18 @@ export class DeviceStore
     if (changed) this.saveToFile();
   }
 
+  /**
+   * Drop only the server-issued device ID, keeping the identity keys,
+   * noise keys and all session state. Used when the server stops
+   * honoring the stored ID, so the next connect re-registers instead
+   * of failing forever.
+   */
+  public clearDeviceId(): void {
+    if (this.jidDevice === undefined) return;
+    this.jidDevice = undefined;
+    this.saveToFile();
+  }
+
   static async fromFile(path: string): Promise<DeviceStore> {
     const ds = new DeviceStore(path);
     const json = readDeviceJSONFile(path);

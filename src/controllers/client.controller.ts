@@ -174,6 +174,11 @@ export class ClientController {
   // Lifecycle
 
   public async connect(authConfig: AuthConfig, sessionStorePath?: string): Promise<{ userId: string }> {
+    if (!authConfig.fcaApi && !authConfig.loginFca) {
+      throw new Error(
+        "No FCA bootstrap configured: pass loginFca or fcaApi in ClientOptions (this library does not bundle an FCA implementation)",
+      );
+    }
     this.appStatePath = authConfig.appStatePath;
 
     let api: FCAApi;

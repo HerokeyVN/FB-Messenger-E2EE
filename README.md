@@ -13,6 +13,32 @@
 
 ---
 
+## New in 0.1.10: bring your own FCA (breaking change)
+
+0.1.10 removes the bundled `fca-unofficial` dependency. The library no
+longer ships an FCA implementation, so `connect()` now **requires** a
+custom FCA bootstrap: pass `loginFca` (a login function) or `fcaApi`
+(a pre-logged-in api instance) in `ClientOptions`. Connecting without
+one of them throws an error.
+
+**Suggested FCA implementation:**
+[`@vangbanlanhat/fca-unofficial`](https://github.com/VangBanLaNhat/fca-unofficial) -
+install it as your own dependency, then wrap its login as shown under
+Getting Started below (full details in
+[docs/getting-started.md](docs/getting-started.md)).
+
+### Upgrading to 0.1.10
+
+1. Add an FCA implementation to your own dependencies (the suggested
+   one above, or any fork whose api matches the `FCAApi` surface).
+2. Pass its login as `loginFca`, or log in yourself and pass the api
+   as `fcaApi`. Nothing else changes: options, events, and the E2EE
+   API are the same as in 0.1.9.
+3. Not ready to migrate? Stay on **0.1.9**, the last release with the
+   bundled login, until your system has been updated.
+
+---
+
 ## Documentation Index
 
 This README gives you the full fast path. The deeper docs split each area into a focused reference:
@@ -78,12 +104,19 @@ const { FBClient } = require("fb-messenger-e2ee");
 
 ```typescript
 import { FBClient } from "fb-messenger-e2ee";
+import login from "@vangbanlanhat/fca-unofficial";
 
 const client = new FBClient({
   // Path to Facebook appState JSON. This contains active login cookies/session data.
   appStatePath: "./appstate.json",
   sessionStorePath: "./session.json",
   platform: "facebook",
+  // Required since 0.1.10: supply your own FCA login (suggested
+  // implementation shown; a pre-logged-in api via `fcaApi` also works).
+  loginFca: (appState) =>
+    new Promise((resolve, reject) => {
+      login({ appState }, {}, (err, api) => (err ? reject(err) : resolve(api)));
+    }),
 });
 
 const { userId } = await client.connect();

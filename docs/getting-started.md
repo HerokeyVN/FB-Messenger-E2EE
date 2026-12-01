@@ -34,22 +34,29 @@ const client = new FBClient(options: ClientOptions);
 | `appState` | `any[] \| string` | Optional in-memory appState/cookies alternative (cookies string or array). |
 | `sessionStorePath` | `string` | Optional path for login/session metadata used by E2EE bootstrap. |
 | `platform` | `"facebook" \| "messenger"` | Login platform hint. Defaults to `"facebook"`. |
-| `loginFca` | `FcaLoginFunction` | Optional custom FCA login (see below). |
-| `fcaApi` | `FCAApi` | Optional pre-logged-in FCA api instance to borrow (see below). |
+| `loginFca` | `FcaLoginFunction` | FCA login function. One of `loginFca` or `fcaApi` is required (see below). |
+| `fcaApi` | `FCAApi` | Pre-logged-in FCA api instance to borrow. One of `loginFca` or `fcaApi` is required (see below). |
 
-### Custom FCA bootstrap
+### FCA bootstrap (required)
 
-By default the client logs in with the bundled `fca-unofficial`. Two
-options replace that bootstrap:
+Since 0.1.10 the library bundles no FCA implementation: an FCA
+bootstrap is **required**. Pass one of the two options below -
+`connect()` throws when neither is set.
 
-**`loginFca`** - a custom login function, for example from a different
-fca-unofficial build or fork. It receives the normalized appState
-cookies and must resolve with a logged-in api. The library still
-configures and manages the returned api exactly like a bundled login,
+Suggested FCA implementation:
+[`@vangbanlanhat/fca-unofficial`](https://github.com/VangBanLaNhat/fca-unofficial)
+
+```bash
+npm install @vangbanlanhat/fca-unofficial
+```
+
+**`loginFca`** - a login function from your FCA implementation. It
+receives the normalized appState cookies and must resolve with a
+logged-in api. The library configures and manages the returned api,
 including appState rotation persistence.
 
 ```typescript
-import login from "my-fca-fork";
+import login from "@vangbanlanhat/fca-unofficial";
 
 const client = new FBClient({
   appStatePath: "./appstate.json",

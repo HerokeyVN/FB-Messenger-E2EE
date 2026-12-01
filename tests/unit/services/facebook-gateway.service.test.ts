@@ -136,6 +136,12 @@ describe("FacebookGatewayService", () => {
     await expect(service.registerICDC({} as any, "1", "2", Buffer.from("cat"), {})).rejects.toThrow("api.httpPost is required");
   });
 
+  it("throws when no custom login is provided", async () => {
+    await expect(service.login([])).rejects.toThrow(
+      "No FCA login provided: this library does not bundle an FCA implementation - pass loginFca or fcaApi in ClientOptions",
+    );
+  });
+
   it("uses a custom login function when one is provided", async () => {
     const api: any = { getCurrentUserID: jest.fn(() => "1001") };
     const cookies = [{ key: "c_user", value: "1001" }] as any;

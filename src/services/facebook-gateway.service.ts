@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
 
@@ -6,13 +5,6 @@ import type { AppStateCookie, FCAApi, LoginData } from "fca-unofficial";
 import type { FcaLoginFunction } from "../models/client.ts";
 import { createHmac, createHash } from "node:crypto";
 import { logger } from "../utils/logger.ts";
-
-const require = createRequire(import.meta.url);
-const fcaLogin = require("fca-unofficial") as (
-  loginData: LoginData,
-  options: Record<string, unknown>,
-  callback: (err: unknown, api?: FCAApi) => void,
-) => void;
 
 function normalizeError(error: unknown): Error {
   if (error instanceof Error) {
@@ -29,31 +21,21 @@ export class FacebookGatewayService {
     appState: LoginData["appState"],
     customLogin?: FcaLoginFunction,
   ): Promise<FCAApi> {
-    if (customLogin) {
-      let api: FCAApi | undefined;
-      try {
-        api = await customLogin(appState as AppStateCookie[]);
-      } catch (err) {
-        throw normalizeError(err);
-      }
-      if (!api) {
-        throw new Error("Custom FCA login succeeded without API instance");
-      }
-      return api;
+    if (!customLogin) {
+      throw new Error(
+        "No FCA login provided: this library does not bundle an FCA implementation - pass loginFca or fcaApi in ClientOptions",
+      );
     }
-    return new Promise<FCAApi>((resolve, reject) => {
-      fcaLogin({ appState }, {}, (err, api) => {
-        if (err) {
-          reject(normalizeError(err));
-          return;
-        }
-        if (!api) {
-          reject(new Error("Login succeeded without API instance"));
-          return;
-        }
-        resolve(api);
-      });
-    });
+    let api: FCAApi | undefined;
+    try {
+      api = await customLogin(appState as AppStateCookie[]);
+    } catch (err) {
+      throw normalizeError(err);
+    }
+    if (!api) {
+      throw new Error("Custom FCA login succeeded without API instance");
+    }
+    return api;
   }
 
   public configure(api: FCAApi): void {

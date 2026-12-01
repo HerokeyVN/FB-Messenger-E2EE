@@ -26,10 +26,12 @@ import { ThreadService } from "../services/thread.service.ts";
 /**
  * E2EE-only Messenger client facade.
  *
- * `fca-unofficial` is still used internally for app-state login and CAT/bootstrap
- * material that the E2EE transport currently requires, but plaintext/non-E2EE
- * messaging, thread management, polls, stickers, and history APIs are intentionally
- * not exposed here. Use `fca-unofficial` directly for those non-E2EE surfaces.
+ * The E2EE transport requires app-state login and CAT/bootstrap material
+ * from an FCA implementation, which the caller must supply through the
+ * `loginFca` or `fcaApi` options (this library bundles none). Plaintext/
+ * non-E2EE messaging, thread management, polls, stickers, and history APIs
+ * are intentionally not exposed here; use your FCA implementation
+ * directly for those non-E2EE surfaces.
  */
 export class FBClient {
   private readonly eventBus = new TypedEventEmitter<MessengerEventMap>();

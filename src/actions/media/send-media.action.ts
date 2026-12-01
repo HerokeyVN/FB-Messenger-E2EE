@@ -57,7 +57,11 @@ async function sendE2EEMediaDM(
     },
   );
 
-  const consumerApp = buildMessage(media.mediaFields);
+  // Caller-provided dimensions win over the upload-time probe.
+  const mediaFields = { ...media.mediaFields } as Record<string, unknown>;
+  if (input.width !== undefined) mediaFields.width = input.width;
+  if (input.height !== undefined) mediaFields.height = input.height;
+  const consumerApp = buildMessage(mediaFields);
   const { messageApp, frankingTag } = e2eeClient.buildMessageApplication(
     consumerApp,
     input.replyToMessageId
@@ -67,12 +71,22 @@ async function sendE2EEMediaDM(
           senderJid: input.replyToSenderJid ?? toJid,
         }
       : undefined,
+    input.groupId !== undefined && input.groupSize !== undefined && input.groupIndex !== undefined
+      ? { groupId: input.groupId, groupSize: input.groupSize, groupIndex: input.groupIndex }
+      : undefined,
   );
 
-  const devicePayload = e2eeClient.buildMessageTransport({ messageApp });
+  // Native Messenger media DMs carry a backup directive (UPSERT) in the
+  // transport ancillary; the official app's mailbox ingest relies on it and
+  // silently drops media messages that arrive without one.
+  const devicePayload = e2eeClient.buildMessageTransport({
+    messageApp,
+    backupDirective: { messageId, actionType: "UPSERT" },
+  });
   const selfDevicePayload = e2eeClient.buildMessageTransport({
     messageApp,
     dsm: { destinationJid: toJid, phash: "" },
+    backupDirective: { messageId, actionType: "UPSERT" },
   });
 
   const participantNodes: Buffer[] = [];
@@ -97,14 +111,14 @@ async function sendE2EEMediaDM(
       const encrypted = await e2eeClient.encryptDevicePayload(deviceJid, selfJid, payload);
 
       participantNodes.push(encodeNode("to", { jid: deviceJid }, [
-        encodeNode("enc", { v: "3", type: encrypted.type }, encrypted.ciphertext),
+        encodeNode("enc", { v: "3", type: encrypted.type, mediatype: mediaType }, encrypted.ciphertext),
       ]));
     } catch (err) {
       logger.error("sendMediaAction", `Failed to encrypt E2EE ${mediaType} fanout to ${deviceJid}:`, err);
     }
   }
 
-  const msgNode = encodeNode("message", { to: toJid, type: "text", id: messageId }, [
+  const msgNode = encodeNode("message", { to: toJid, type: "media", id: messageId }, [
     encodeNode("participants", {}, participantNodes),
     encodeNode("franking", {}, [
       encodeNode("franking_tag", {}, frankingTag),
@@ -168,117 +182,6 @@ export async function sendFileAction(ctx: ActionContext, input: SendMediaInput):
   return ctx.mediaService.sendFile(ctx.requireApi(), input);
 }
 
-/**
- * E2EE multi-image send as ONE Armadillo image-gallery message (DM only).
- *
- * Native Messenger carries several photos in a single E2EE message via
- * ArmadilloApplication Content.imageGalleryMessage instead of one message
- * per photo. Each photo is uploaded separately (its own media key), then a
- * single fanout delivers the whole gallery as one message node.
- */
-async function sendE2EEImageGalleryDM(
-  ctx: ActionContext,
-  input: SendMultipleMediaInput,
-): Promise<Record<string, unknown>> {
-  const e2eeSocket = ctx.requireE2EESocket();
-  if (input.threadId.includes("@g.us") || input.threadId.includes(".g.")) {
-    throw new Error("E2EE group image gallery send is not implemented yet");
-  }
-
-  const e2eeClient = ctx.e2eeService.getClient();
-  const selfJid = ctx.getSelfE2EEJid();
-  const toJid = normalizeDMThreadToJid(input.threadId);
-  const messageId = String(BigInt(Math.floor(Math.random() * 1e15)));
-
-  const uploadConfig = await ctx.getMediaUploadConfig();
-  const mediaFieldsList: MediaFields[] = [];
-  const directPaths: string[] = [];
-  for (const att of input.attachments) {
-    const media = await e2eeClient.encryptAndUploadMedia(
-      uploadConfig,
-      att.data,
-      "image",
-      att.mimeType || "image/png",
-      async () => {
-        logger.info("sendMediaAction", `Media upload 401, refreshing media_conn config...`);
-        return ctx.refreshMediaUploadConfig();
-      },
-    );
-    mediaFieldsList.push(media.mediaFields as unknown as MediaFields);
-    directPaths.push(media.directPath);
-  }
-
-  const galleryApp = e2eeClient.buildImageGalleryMessage(mediaFieldsList);
-  const { messageApp, frankingTag } = e2eeClient.buildArmadilloApplication(
-    galleryApp,
-    input.replyToMessageId
-      ? {
-          messageId: input.replyToMessageId,
-          chatJid: toJid,
-          senderJid: toJid,
-        }
-      : undefined,
-  );
-
-  const devicePayload = e2eeClient.buildMessageTransport({ messageApp });
-  const selfDevicePayload = e2eeClient.buildMessageTransport({
-    messageApp,
-    dsm: { destinationJid: toJid, phash: "" },
-  });
-
-  const participantNodes: Buffer[] = [];
-  const deviceJids = uniqueJids(await ctx.e2eeHandler.getDeviceList([toJid, toBareMessengerJid(selfJid)]));
-  if (deviceJids.length === 0) {
-    logger.warn("sendMediaAction", `No E2EE devices discovered for ${toJid}; sending empty participant list`);
-  }
-
-  for (const deviceJid of deviceJids) {
-    if (sameMessengerDevice(deviceJid, selfJid)) continue;
-
-    try {
-      if (!(await e2eeClient.hasSession(deviceJid))) {
-        logger.info("sendMediaAction", `Establishing new session with ${deviceJid}`);
-        const bundle = await ctx.e2eeHandler.getPreKeyBundle(deviceJid);
-        await e2eeClient.establishSession(deviceJid, bundle);
-      }
-
-      const payload = sameMessengerUser(deviceJid, selfJid)
-        ? selfDevicePayload
-        : devicePayload;
-      const encrypted = await e2eeClient.encryptDevicePayload(deviceJid, selfJid, payload);
-
-      participantNodes.push(encodeNode("to", { jid: deviceJid }, [
-        encodeNode("enc", { v: "3", type: encrypted.type }, encrypted.ciphertext),
-      ]));
-    } catch (err) {
-      logger.error("sendMediaAction", `Failed to encrypt E2EE image gallery fanout to ${deviceJid}:`, err);
-    }
-  }
-
-  const msgNode = encodeNode("message", { to: toJid, type: "text", id: messageId }, [
-    encodeNode("participants", {}, participantNodes),
-    encodeNode("franking", {}, [
-      encodeNode("franking_tag", {}, frankingTag),
-    ]),
-    encodeNode("trace", {}, [
-      encodeNode("request_id", {}, Buffer.from(randomUUID().replace(/-/g, ""), "hex")),
-    ]),
-  ]);
-
-  await e2eeSocket.sendFrame(marshalBinary(msgNode));
-  ctx.outgoingE2EECache.remember({
-    kind: "dm",
-    chatJid: toJid,
-    messageId,
-    messageType: "image",
-    messageApp,
-    frankingTag,
-    createdAtMs: now(),
-  });
-  logger.info("sendMediaAction", `E2EE image gallery (${mediaFieldsList.length} photos) sent to ${toJid} with ${participantNodes.length} devices`);
-  return { messageId, timestampMs: now(), directPaths };
-}
-
 export async function sendFilesAction(
   ctx: ActionContext,
   input: SendMultipleMediaInput,
@@ -291,17 +194,15 @@ export async function sendFilesAction(
   const e2eeConnected = !!ctx.e2eeHandler && !!ctx.e2eeService.getClient();
 
   if (e2eeConnected && isE2EE) {
-    // E2EE multi-image: ONE Armadillo gallery message for the whole set.
-    // The gallery proto has no caption slot, so a captioned send keeps the
-    // per-attachment path below (caption lands on the first attachment).
-    const allImages = input.attachments.every(
-      (a: SendAttachmentItem) => inferMediaType(a.fileName, a.mimeType) === "image",
-    );
-    if (input.attachments.length > 1 && allImages && !input.caption) {
-      return sendE2EEImageGalleryDM(ctx, input);
-    }
+    // Native Messenger sends a multi-photo pick as consecutive
+    // single-image messages (verified by raw capture 2026-12-01); the
+    // receiving client groups them visually. The Armadillo gallery shape
+    // is a WhatsApp construct the official app does not render in DMs,
+    // so multi-attachment sends use the per-attachment path below.
 
-    // E2EE fallback: send each attachment as its own encrypted message
+    // E2EE: send each attachment as its own encrypted message, stamped
+    // with shared grouping metadata so the receiver renders one album.
+    const batchGroupId = input.attachments.length > 1 ? randomUUID().toUpperCase() : undefined;
     const results: Record<string, unknown>[] = [];
     for (let i = 0; i < input.attachments.length; i++) {
       const att: SendAttachmentItem = input.attachments[i]!;
@@ -317,6 +218,9 @@ export async function sendFilesAction(
         height: att.height,
         seconds: att.seconds,
         ptt: att.ptt,
+        groupId: batchGroupId,
+        groupSize: batchGroupId ? input.attachments.length : undefined,
+        groupIndex: batchGroupId ? i : undefined,
       };
       const mediaType = inferMediaType(att.fileName, att.mimeType);
       let result: Record<string, unknown>;

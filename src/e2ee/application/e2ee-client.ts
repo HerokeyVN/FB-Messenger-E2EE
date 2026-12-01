@@ -14,7 +14,8 @@
 
 import type { DeviceStore } from "../store/device-store.ts";
 import type { MediaTypeKey } from "../media/media-crypto.ts";
-import { encryptMedia, decryptMedia } from "../media/media-crypto.ts";
+import { encryptMedia, decryptMedia, expandMediaKey } from "../media/media-crypto.ts";
+import { jpegScanLengths, computeScansSidecar } from "../media/image-scans.ts";
 import {
   encryptDM,
   decryptDM,
@@ -55,10 +56,9 @@ import {
   encodeReactionMessage,
   encodeEditMessage,
   encodeRevokeMessage,
-  encodeImageGalleryMessage,
-  encodeArmadilloApplication,
 } from "../message/message-builder.ts";
 import type { ReplyToMeta } from "../message/builders/message-application.ts";
+import { probeImageSize } from "../../utils/image-size.ts";
 import type { RawPreKeyBundle } from "../../models/e2ee.ts";
 import type { MediaUploadConfig, MmsTypeStr } from "../../models/media.ts";
 import { uploadMedia } from "../media/media-upload.ts";
@@ -361,6 +361,25 @@ export class E2EEClient {
 
     const mediaKeyTimestamp = Math.floor(Date.now() / 1000);
 
+    // Native clients always carry pixel dimensions (+ a downloadable
+    // thumbnail built from them); without dimensions the receiving client
+    // cannot render the photo and drops it. Probe headers for images.
+    const probed = type === "image" ? probeImageSize(data) : undefined;
+
+    // Native clients attach the JPEG scan segmentation + sidecar to every
+    // image transport; the receiving client drops images without them.
+    let scanFields: { scansSidecar: Buffer; scanLengths: number[] } | undefined;
+    if (type === "image") {
+      const scanLengths = jpegScanLengths(data);
+      if (scanLengths) {
+        const { iv, macKey } = expandMediaKey(encrypted.mediaKey, "image");
+        scanFields = {
+          scanLengths,
+          scansSidecar: computeScansSidecar(encrypted.dataToUpload, iv, macKey, scanLengths),
+        };
+      }
+    }
+
     return {
       mediaKey: encrypted.mediaKey,
       fileSHA256: encrypted.fileSHA256,
@@ -378,6 +397,8 @@ export class E2EEClient {
         directPath: uploaded.directPath,
         objectId: uploaded.objectId,
         mediaKeyTimestamp,
+        ...(probed ? { width: probed.width, height: probed.height } : {}),
+        ...(scanFields ?? {}),
       },
     };
   }
@@ -394,7 +415,5 @@ export class E2EEClient {
   buildEditMessage = encodeEditMessage;
   buildRevokeMessage = encodeRevokeMessage;
   buildMessageApplication = encodeMessageApplication;
-  buildImageGalleryMessage = encodeImageGalleryMessage;
-  buildArmadilloApplication = encodeArmadilloApplication;
   buildMessageTransport = encodeMessageTransport;
 }

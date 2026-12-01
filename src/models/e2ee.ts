@@ -189,6 +189,9 @@ export interface MediaFields {
   mediaKeyTimestamp?: number;
   width?: number;
   height?: number;
+  /** JPEG scan segmentation + sidecar (ImageTransport.Ancillary fields 4/3). */
+  scansSidecar?: Buffer;
+  scanLengths?: number[];
   seconds?: number;
   ptt?: boolean;
   fileName?: string;

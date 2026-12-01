@@ -64,8 +64,6 @@ export {
   encodeEditMessage,
   encodeRevokeMessage,
   encodeMessageApplication,
-  encodeArmadilloApplication,
-  encodeImageGalleryMessage,
   encodeMessageTransport,
   FB_MESSAGE_VERSION,
   FB_MESSAGE_APPLICATION_VERSION,

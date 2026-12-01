@@ -140,12 +140,29 @@ function optionalDimension(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.trunc(value));
 }
 
+/**
+ * Encode WAMediaTransport.Ancillary.Thumbnail.
+ *
+ * Native clients attach a DownloadableThumbnail that mirrors the main file
+ * (same hashes, media key, direct path and object ID - the "thumbnail" is
+ * the same downloadable blob) plus the pixel dimensions. A thumbnail that
+ * only carries width/height, or none at all, leaves the receiving client
+ * without a renderable attachment, so it silently drops the photo.
+ */
 function encodeDownloadableThumbnailMetadata(m: MediaFields): Buffer | undefined {
   const width = optionalDimension(m.width);
   const height = optionalDimension(m.height);
   if (width === undefined && height === undefined) return undefined;
 
-  let thumbnail = new ProtoWriter();
+  let downloadable = new ProtoWriter()
+    .bytes(1, m.fileSHA256)
+    .bytes(2, m.fileEncSHA256)
+    .string(3, m.directPath)
+    .bytes(4, m.mediaKey)
+    .uint64_varint(5, mediaKeyTimestampSeconds(m));
+  if (m.objectId) downloadable = downloadable.string(6, m.objectId);
+
+  let thumbnail = new ProtoWriter().bytes(2, downloadable.build());
   if (width !== undefined) thumbnail = thumbnail.varint(3, width);
   if (height !== undefined) thumbnail = thumbnail.varint(4, height);
   return thumbnail.build();
@@ -195,6 +212,13 @@ function encodeImageTransportPayload(m: MediaFields): Buffer {
   let ancillary = new ProtoWriter();
   if (height !== undefined) ancillary = ancillary.varint(1, height);
   if (width !== undefined) ancillary = ancillary.varint(2, width);
+  if (m.scansSidecar && m.scansSidecar.length > 0) ancillary = ancillary.bytes(3, m.scansSidecar);
+  // Native Messenger writes scanLengths as unpacked repeated varints.
+  if (m.scanLengths) {
+    for (const len of m.scanLengths) ancillary = ancillary.varint(4, len);
+  }
+  // Native Messenger sends hdType explicitly as NONE (0) for normal images.
+  ancillary = ancillary.varint(6, 0);
 
   return new ProtoWriter()
     .bytes(1, encodeMediaTransportIntegral(transport))
@@ -263,9 +287,7 @@ function encodeStickerTransportPayload(m: MediaFields): Buffer {
 
 /**
  * Encode the WACommon.SubProtocol carrying a single image media transport.
- * This is the value of ImageMessage.image (ConsumerApplication) and of each
- * entry of ImageGalleryMessage.images (ArmadilloApplication), so both send
- * paths share the exact same per-image bytes.
+ * This is the value of ImageMessage.image (ConsumerApplication).
  */
 export function encodeImageSubProtocol(m: MediaFields): Buffer {
   return encodeMediaSubProtocol(encodeImageTransportPayload(m));
@@ -274,7 +296,10 @@ export function encodeImageSubProtocol(m: MediaFields): Buffer {
 /** Encode a ConsumerApplication image message. */
 export function encodeImageMessage(m: MediaFields): Buffer {
   let w = new ProtoWriter().bytes(1, encodeImageSubProtocol(m));
-  if (m.caption) w = w.bytes(2, encodeMessageText(m.caption));
+  // Native Messenger always includes the caption field on image messages,
+  // as zero-length bytes when there is no caption. The official app drops
+  // image messages whose caption field is absent entirely.
+  w = w.bytes(2, m.caption ? encodeMessageText(m.caption) : Buffer.alloc(0));
   const content = new ProtoWriter().bytes(2, w.build()).build();
   const payload = new ProtoWriter().bytes(1, content).build();
   return new ProtoWriter().bytes(1, payload).build();

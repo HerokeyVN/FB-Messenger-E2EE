@@ -39,7 +39,8 @@ function encodeApplication(
   subProtocolField: 2 | 7,
   applicationBytes: Buffer,
   subProtocolVersion: number,
-  replyTo?: ReplyToMeta
+  replyTo?: ReplyToMeta,
+  group?: GroupMeta
 ): {
   messageApp: Buffer;
   frankingKey: Buffer;
@@ -84,6 +85,17 @@ function encodeApplication(
     metadataWriter = metadataWriter.bytes(10, quoted);
   }
 
+  if (group) {
+    // Batch grouping metadata: a native multi-photo pick sends each photo
+    // as its own message but stamps all of them with one groupID plus
+    // groupSize/groupIndex; the receiving client renders them as one
+    // grouped album. Verified by raw capture 2026-12-01.
+    metadataWriter = metadataWriter
+      .string(13, group.groupId)
+      .varint(14, group.groupSize)
+      .varint(15, group.groupIndex);
+  }
+
   const metadata = metadataWriter.build();
 
   // MessageApplication { payload, metadata }
@@ -98,26 +110,25 @@ function encodeApplication(
   return { messageApp, frankingKey, frankingTag };
 }
 
+export interface GroupMeta {
+  /** Shared batch ID (Metadata.groupID, field 13). Native uses an uppercase UUID. */
+  groupId: string;
+  /** Total number of messages in the batch (Metadata.groupSize, field 14). */
+  groupSize: number;
+  /** Zero-based position of this message in the batch (Metadata.groupIndex, field 15). */
+  groupIndex: number;
+}
+
 /** Wrap a ConsumerApplication payload into a MessageApplication. */
 export function encodeMessageApplication(
   consumerAppBytes: Buffer,
-  replyTo?: ReplyToMeta
+  replyTo?: ReplyToMeta,
+  group?: GroupMeta
 ): {
   messageApp: Buffer;
   frankingKey: Buffer;
   frankingTag: Buffer;
 } {
-  return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo);
+  return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo, group);
 }
 
-/** Wrap an ArmadilloApplication payload into a MessageApplication. */
-export function encodeArmadilloApplication(
-  armadilloBytes: Buffer,
-  replyTo?: ReplyToMeta
-): {
-  messageApp: Buffer;
-  frankingKey: Buffer;
-  frankingTag: Buffer;
-} {
-  return encodeApplication(7, armadilloBytes, FB_ARMADILLO_MESSAGE_VERSION, replyTo);
-}

@@ -58,7 +58,7 @@ The behavior of `sendFiles` differs depending on whether the target thread is E2
 
 - **Non-E2EE threads**: Bundles all files into a single Messenger message containing multiple attachments. Returns a single result object.
 - **E2EE threads**:
-  - **Multiple images (no caption)**: sent as ONE Armadillo image-gallery message (`ImageGalleryMessage`) - a single encrypted message carrying all photos, the same shape the native client produces. Returns a single result object with `directPaths` for every photo.
+  - **Multiple attachments**: each attachment is sent as its own encrypted message, back to back - the same shape the native client produces for a multi-photo pick (verified by raw capture); each message carries MessageApplication grouping metadata (a shared groupID, groupSize and groupIndex - the native multi-pick mechanism), so the receiving Messenger client renders them as one grouped album. Returns one result object per attachment.
   - **Anything else** (mixed types, non-image files, or a captioned send): the attachments are sent sequentially as separate encrypted messages.
     - Optional fields like `caption` and `replyToMessageId` are only applied to the **first** attachment.
     - Returns an array of result objects (one per attachment).

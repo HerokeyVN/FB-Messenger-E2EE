@@ -34,6 +34,15 @@ export interface SendMediaInput {
   duration?: number;
   /** Whether E2EE audio should be sent as push-to-talk/voice. Defaults to true for sendAudio. */
   ptt?: boolean;
+  /**
+   * E2EE batch grouping (MessageApplication.Metadata groupID/groupSize/groupIndex).
+   * sendFiles fills these automatically for multi-attachment sends so the
+   * receiving client groups the messages into one album, like a native
+   * multi-photo pick. Leave unset for standalone sends.
+   */
+  groupId?: string;
+  groupSize?: number;
+  groupIndex?: number;
 }
 
 /** A single attachment item inside a multi-attachment message. */

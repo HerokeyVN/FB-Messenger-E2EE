@@ -180,6 +180,8 @@ export class EventMapper {
       if (Array.isArray(e2eeData.attachments) && e2eeData.attachments.length > 0) data.attachments = e2eeData.attachments;
       if (Array.isArray(e2eeData.mentions) && e2eeData.mentions.length > 0) data.mentions = e2eeData.mentions;
       if (e2eeData.media) data.media = e2eeData.media;
+      if (e2eeData.viewOnce) data.viewOnce = true;
+      if (e2eeData.ephemeralType) data.ephemeralType = str(e2eeData.ephemeralType);
       if (e2eeData.raw) data.raw = e2eeData.raw;
       if (e2eeData.emoji || e2eeData.reaction) data.reaction = str(e2eeData.emoji || e2eeData.reaction);
       if (e2eeData.targetId) data.targetId = str(e2eeData.targetId);

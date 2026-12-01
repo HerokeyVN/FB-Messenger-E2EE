@@ -167,6 +167,10 @@ export interface E2EETextMessage extends BaseE2EEMessage {
 export interface E2EEMediaMessage extends BaseE2EEMessage {
   kind: "image" | "video" | "audio" | "document" | "sticker";
   media?: unknown;
+  /** True when the media arrived wrapped as an ephemeral (view-once) message. */
+  viewOnce?: boolean;
+  /** Ephemeral mode of a view-once message: VIEW_ONCE, ALLOW_REPLAY or KEEP_IN_CHAT. */
+  ephemeralType?: string;
 }
 
 export interface E2EEImageGalleryMessage extends BaseE2EEMessage {

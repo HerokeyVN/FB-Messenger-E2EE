@@ -23,6 +23,11 @@ MIME types are automatically inferred from the `fileName` when omitted.
 GIF files are sent as image messages with the original GIF bytes;
 receiving clients animate them inline.
 
+Received view-once (ephemeral) photos and videos are surfaced as
+regular image/video events with `viewOnce: true` and an
+`ephemeralType` of VIEW_ONCE, ALLOW_REPLAY or KEEP_IN_CHAT; the media
+payload has the same shape as a normal media message.
+
 ### `sendImage`
 ```typescript
 await client.sendImage({

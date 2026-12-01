@@ -4,7 +4,9 @@ import { EventMapper } from "../../../src/controllers/event-mapper.ts";
 import { DeviceStore } from "../../../src/e2ee/store/device-store.ts";
 import { unmarshal, type Node } from "../../../src/e2ee/transport/binary/wa-binary.ts";
 import {
+  ProtoWriter,
   encodeImageMessage,
+  encodeImageSubProtocol,
   encodeMessageApplication,
   encodeMessageTransport,
   encodeRevokeMessage,
@@ -14,6 +16,22 @@ import {
 const buildTransport = (consumerApplication: Buffer) => {
   const { messageApp } = encodeMessageApplication(consumerApplication);
   return encodeMessageTransport({ messageApp, padding: Buffer.from([1]) });
+};
+
+const buildArmadilloTransport = (armadilloApplication: Buffer) => {
+  const subProtocol = new ProtoWriter().bytes(1, armadilloApplication).varint(2, 1).build();
+  const subProtocolPayload = new ProtoWriter().varint(1, 0).bytes(7, subProtocol).build();
+  const appPayload = new ProtoWriter().bytes(4, subProtocolPayload).build();
+  const metadata = new ProtoWriter().varint(6, 0).build();
+  const messageApp = new ProtoWriter().bytes(1, appPayload).bytes(2, metadata).build();
+  return encodeMessageTransport({ messageApp, padding: Buffer.from([1]) });
+};
+
+const buildRavenApp = (mediaField: 2 | 3, mediaSubProtocol: Buffer, ephemeralType = 0) => {
+  const raven = new ProtoWriter().varint(1, ephemeralType).bytes(mediaField, mediaSubProtocol).build();
+  const content = new ProtoWriter().bytes(14, raven).build();
+  const payload = new ProtoWriter().bytes(1, content).build();
+  return new ProtoWriter().bytes(1, payload).build();
 };
 
 describe("E2EEHandler", () => {
@@ -144,6 +162,71 @@ describe("E2EEHandler", () => {
         media: expect.objectContaining({
           caption: expect.objectContaining({ text: "photo caption" }),
           image: expect.objectContaining({ version: 1 }),
+        }),
+      }),
+    });
+  });
+
+  it("should unwrap view-once (Raven) image messages", async () => {
+    const imageSubProtocol = encodeImageSubProtocol({
+      mimeType: "image/jpeg",
+      fileSHA256: Buffer.alloc(32, 1),
+      fileLength: 10,
+      mediaKey: Buffer.alloc(32, 2),
+      fileEncSHA256: Buffer.alloc(32, 3),
+      directPath: "/mms/image",
+    });
+    const plaintext = buildArmadilloTransport(buildRavenApp(2, imageSubProtocol));
+    const node = {
+      tag: "message",
+      attrs: { id: "mid.raven-image", from: "1001.2@msgr", type: "chat" },
+      content: [
+        { tag: "enc", attrs: { v: "3", type: "msg" }, content: Buffer.from("ciphertext") }
+      ]
+    };
+    const e2eeClient = {
+      decryptDMMessage: jest.fn<(senderJid: string, ciphertext: Buffer) => Promise<Buffer>>().mockResolvedValue(plaintext as any)
+    };
+
+    await handler.handleEncryptedMessage(node as any, "self_id", e2eeClient as any);
+
+    expect(eventMapper.emitMappedEvent).toHaveBeenCalledWith({
+      type: "e2ee_message",
+      data: expect.objectContaining({
+        kind: "image",
+        viewOnce: true,
+        ephemeralType: "VIEW_ONCE",
+        media: expect.objectContaining({
+          image: expect.objectContaining({ version: 1 }),
+        }),
+      }),
+    });
+  });
+
+  it("should unwrap view-once (Raven) video messages", async () => {
+    const videoSubProtocol = new ProtoWriter().bytes(1, Buffer.from("video-transport")).varint(2, 1).build();
+    const plaintext = buildArmadilloTransport(buildRavenApp(3, videoSubProtocol, 1));
+    const node = {
+      tag: "message",
+      attrs: { id: "mid.raven-video", from: "1001.2@msgr", type: "chat" },
+      content: [
+        { tag: "enc", attrs: { v: "3", type: "msg" }, content: Buffer.from("ciphertext") }
+      ]
+    };
+    const e2eeClient = {
+      decryptDMMessage: jest.fn<(senderJid: string, ciphertext: Buffer) => Promise<Buffer>>().mockResolvedValue(plaintext as any)
+    };
+
+    await handler.handleEncryptedMessage(node as any, "self_id", e2eeClient as any);
+
+    expect(eventMapper.emitMappedEvent).toHaveBeenCalledWith({
+      type: "e2ee_message",
+      data: expect.objectContaining({
+        kind: "video",
+        viewOnce: true,
+        ephemeralType: "ALLOW_REPLAY",
+        media: expect.objectContaining({
+          video: expect.objectContaining({ version: 1 }),
         }),
       }),
     });

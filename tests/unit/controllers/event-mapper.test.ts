@@ -148,6 +148,29 @@ describe("EventMapper", () => {
     });
   });
 
+  it("should pass view-once markers through on E2EE media messages", (done) => {
+    eventBus.on("e2ee_message", (data) => {
+      expect(data.kind).toBe("image");
+      expect((data as any).viewOnce).toBe(true);
+      expect((data as any).ephemeralType).toBe("VIEW_ONCE");
+      done();
+    });
+
+    mapper.emitMappedEvent({
+      type: "e2ee_message",
+      data: {
+        messageId: "mid.raven",
+        chatJid: "100042415119261.0@msgr",
+        senderJid: "100042415119261.101@msgr",
+        kind: "image",
+        media: { image: { version: 1 } },
+        viewOnce: true,
+        ephemeralType: "VIEW_ONCE",
+        timestampMs: 1777694609888,
+      },
+    });
+  });
+
   it("should preserve group chat JID and sender device for E2EE group messages", (done) => {
     eventBus.on("e2ee_message", (data) => {
       expect(data.threadId).toBe("1805602490133470@g.us");

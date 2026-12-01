@@ -801,6 +801,18 @@ export class E2EEHandler {
     if (content.stickerMessage) return { ...common, kind: "sticker", media: content.stickerMessage };
     if (content.imageGalleryMessage) return { ...common, kind: "image-gallery", media: content.imageGalleryMessage.images };
 
+    const raven = content.ravenMessageMsgr ?? content.ravenMessage;
+    if (raven) {
+      const ephemeralType = raven.ephemeralType ?? "VIEW_ONCE";
+      if (raven.imageMessage) {
+        return { ...common, kind: "image", media: { image: raven.imageMessage }, viewOnce: true, ephemeralType };
+      }
+      if (raven.videoMessage) {
+        return { ...common, kind: "video", media: { video: raven.videoMessage }, viewOnce: true, ephemeralType };
+      }
+      return { ...common, kind: "unknown", raw: content };
+    }
+
     if (content.reactionMessage) {
       return {
         ...common,

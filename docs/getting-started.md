@@ -34,6 +34,45 @@ const client = new FBClient(options: ClientOptions);
 | `appState` | `any[] \| string` | Optional in-memory appState/cookies alternative (cookies string or array). |
 | `sessionStorePath` | `string` | Optional path for login/session metadata used by E2EE bootstrap. |
 | `platform` | `"facebook" \| "messenger"` | Login platform hint. Defaults to `"facebook"`. |
+| `loginFca` | `FcaLoginFunction` | Optional custom FCA login (see below). |
+| `fcaApi` | `FCAApi` | Optional pre-logged-in FCA api instance to borrow (see below). |
+
+### Custom FCA bootstrap
+
+By default the client logs in with the bundled `fca-unofficial`. Two
+options replace that bootstrap:
+
+**`loginFca`** - a custom login function, for example from a different
+fca-unofficial build or fork. It receives the normalized appState
+cookies and must resolve with a logged-in api. The library still
+configures and manages the returned api exactly like a bundled login,
+including appState rotation persistence.
+
+```typescript
+import login from "my-fca-fork";
+
+const client = new FBClient({
+  appStatePath: "./appstate.json",
+  loginFca: (appState) =>
+    new Promise((resolve, reject) => {
+      login({ appState }, {}, (err, api) => (err ? reject(err) : resolve(api)));
+    }),
+});
+```
+
+**`fcaApi`** - an api instance you already logged in yourself. The
+client skips login entirely and borrows the instance, so `appState`
+and `appStatePath` become optional. While connected, the library
+manages the api's MQTT listener and stops it on `disconnect()`; the
+session itself stays owned by you, and if it dies the client cannot
+re-login - create a new client with a fresh instance.
+
+```typescript
+const api = await loginSomehow(appState);
+const client = new FBClient({ fcaApi: api });
+```
+
+When both are set, `fcaApi` takes precedence and `loginFca` is ignored.
 
 ---
 

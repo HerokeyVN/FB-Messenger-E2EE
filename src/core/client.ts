@@ -106,6 +106,8 @@ export class FBClient {
         appStatePath: this.options.appStatePath,
         appState: this.options.appState,
         platform: this.options.platform ?? "facebook",
+        loginFca: this.options.loginFca,
+        fcaApi: this.options.fcaApi,
       },
       this.options.sessionStorePath,
     );

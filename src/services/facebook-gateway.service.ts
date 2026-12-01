@@ -2,7 +2,8 @@ import { createRequire } from "node:module";
 import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
 
-import type { FCAApi, LoginData } from "fca-unofficial";
+import type { AppStateCookie, FCAApi, LoginData } from "fca-unofficial";
+import type { FcaLoginFunction } from "../models/client.ts";
 import { createHmac, createHash } from "node:crypto";
 import { logger } from "../utils/logger.ts";
 
@@ -24,7 +25,22 @@ function normalizeError(error: unknown): Error {
 }
 
 export class FacebookGatewayService {
-  public async login(appState: LoginData["appState"]): Promise<FCAApi> {
+  public async login(
+    appState: LoginData["appState"],
+    customLogin?: FcaLoginFunction,
+  ): Promise<FCAApi> {
+    if (customLogin) {
+      let api: FCAApi | undefined;
+      try {
+        api = await customLogin(appState as AppStateCookie[]);
+      } catch (err) {
+        throw normalizeError(err);
+      }
+      if (!api) {
+        throw new Error("Custom FCA login succeeded without API instance");
+      }
+      return api;
+    }
     return new Promise<FCAApi>((resolve, reject) => {
       fcaLogin({ appState }, {}, (err, api) => {
         if (err) {

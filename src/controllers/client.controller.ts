@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
-import type { FCAApi } from "fca-unofficial";
+import type { AppStateCookie, FCAApi } from "fca-unofficial";
 
 import type { MessengerEvent } from "../models/domain.ts";
 import {
@@ -174,12 +174,26 @@ export class ClientController {
   // Lifecycle
 
   public async connect(authConfig: AuthConfig, sessionStorePath?: string): Promise<{ userId: string }> {
-    const appState = await this.authService.readAppState(authConfig);
     this.appStatePath = authConfig.appStatePath;
+
+    let api: FCAApi;
+    let appState: AppStateCookie[];
+    if (authConfig.fcaApi) {
+      // Borrowed, already logged-in api: an appState snapshot is only
+      // needed for the session record and rotation persistence, so
+      // fall back to the api's own cookies when none was configured.
+      api = authConfig.fcaApi;
+      appState = authConfig.appStatePath || authConfig.appState
+        ? await this.authService.readAppState(authConfig)
+        : ((api.getAppState?.() ?? []) as AppStateCookie[]);
+    } else {
+      appState = await this.authService.readAppState(authConfig);
+      api = await this.gateway.login(appState, authConfig.loginFca);
+    }
+
     if (this.appStatePath) {
       this.authService.seedPersistedAppState(this.appStatePath, appState);
     }
-    const api = await this.gateway.login(appState);
     this.gateway.configure(api);
 
     const userId = str(api.getCurrentUserID?.());

@@ -1,3 +1,5 @@
+import type { FCAApi } from "fca-unofficial";
+import type { FcaLoginFunction } from "./client.ts";
 import type { Platform } from "./domain.ts";
 
 export interface AppEnv {
@@ -11,4 +13,6 @@ export interface AuthConfig {
   appStatePath?: string;
   appState?: any[] | string;
   platform: Platform;
+  loginFca?: FcaLoginFunction;
+  fcaApi?: FCAApi;
 }

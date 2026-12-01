@@ -44,6 +44,26 @@ await client.sendImage({
 });
 ```
 
+### `sendSticker`
+
+On an E2EE DM thread, `sendSticker` sends a platform (pack) sticker
+by reference - no media is uploaded. The sticker is identified by its
+ID, with the pack ID and dimensions stamped alongside, mirroring
+native sends:
+
+```typescript
+await client.sendSticker({
+  threadId: "1234567890.0@msgr",
+  stickerId: 254595959337108,
+  stickerPackId: "254593106004060",
+  width: 168,
+  height: 168,
+});
+```
+
+On non-E2EE threads it falls back to the classic sticker send.
+E2EE group sticker sending is not implemented yet.
+
 ### `sendVideo` / `sendAudio` / `sendFile`
 The signature is identical to `sendImage`, but they construct the protobuf payload with the appropriate attachment type.
 

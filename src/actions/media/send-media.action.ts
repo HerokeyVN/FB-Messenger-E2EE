@@ -250,7 +250,112 @@ export async function sendFilesAction(
 }
 
 export async function sendStickerAction(ctx: ActionContext, input: SendStickerInput): Promise<Record<string, unknown>> {
+  const isE2EE = ctx.isE2EEThreadId(input.threadId);
+  const e2eeConnected = !!ctx.e2eeHandler && !!ctx.e2eeService.getClient();
+
+  if (e2eeConnected && isE2EE) {
+    if (input.threadId.includes("@g.us") || input.threadId.includes(".g.")) {
+      throw new Error("E2EE group sticker send is not implemented yet");
+    }
+    return sendE2EEStickerDM(ctx, input);
+  }
   return ctx.mediaService.sendSticker(ctx.requireApi(), input);
+}
+
+/**
+ * Send a platform (pack) sticker on an E2EE DM thread. A reference
+ * sticker carries no uploaded media: the StickerTransport names the
+ * sticker by ID and the MessageApplication metadata carries the
+ * sticker dataclass JSON, mirroring native sends.
+ */
+async function sendE2EEStickerDM(ctx: ActionContext, input: SendStickerInput): Promise<Record<string, unknown>> {
+  const e2eeSocket = ctx.requireE2EESocket();
+  const e2eeClient = ctx.e2eeService.getClient();
+  const selfJid = ctx.getSelfE2EEJid();
+  const toJid = normalizeDMThreadToJid(input.threadId);
+  const messageId = String(BigInt(Math.floor(Math.random() * 1e15)));
+
+  const stickerId = String(input.stickerId);
+  const consumerApp = e2eeClient.buildReferenceStickerMessage({
+    stickerId,
+    width: input.width,
+    height: input.height,
+    isAnimated: input.isAnimated,
+  });
+  const stickerMeta = JSON.stringify({
+    sticker: {
+      ...(input.stickerPackId ? { sticker_pack_id: input.stickerPackId } : {}),
+      sticker_id: stickerId,
+      is_unlockable: false,
+      media_template_key_id: null,
+    },
+  });
+  const replyTo = input.replyToMessageId
+    ? { messageId: input.replyToMessageId, chatJid: toJid, senderJid: toJid }
+    : undefined;
+  const { messageApp, frankingTag } = e2eeClient.buildMessageApplication(consumerApp, replyTo, undefined, stickerMeta);
+
+  const devicePayload = e2eeClient.buildMessageTransport({
+    messageApp,
+    backupDirective: { messageId, actionType: "UPSERT" },
+  });
+  const selfDevicePayload = e2eeClient.buildMessageTransport({
+    messageApp,
+    dsm: { destinationJid: toJid, phash: "" },
+    backupDirective: { messageId, actionType: "UPSERT" },
+  });
+
+  const participantNodes: Buffer[] = [];
+  const deviceJids = uniqueJids(await ctx.e2eeHandler.getDeviceList([toJid, toBareMessengerJid(selfJid)]));
+  if (deviceJids.length === 0) {
+    logger.warn("sendStickerAction", `No E2EE devices discovered for ${toJid}; sending empty participant list`);
+  }
+
+  for (const deviceJid of deviceJids) {
+    if (sameMessengerDevice(deviceJid, selfJid)) continue;
+
+    try {
+      if (!(await e2eeClient.hasSession(deviceJid))) {
+        logger.info("sendStickerAction", `Establishing new session with ${deviceJid}`);
+        const bundle = await ctx.e2eeHandler.getPreKeyBundle(deviceJid);
+        await e2eeClient.establishSession(deviceJid, bundle);
+      }
+
+      const payload = sameMessengerUser(deviceJid, selfJid)
+        ? selfDevicePayload
+        : devicePayload;
+      const encrypted = await e2eeClient.encryptDevicePayload(deviceJid, selfJid, payload);
+
+      participantNodes.push(encodeNode("to", { jid: deviceJid }, [
+        encodeNode("enc", { v: "3", type: encrypted.type, mediatype: "sticker" }, encrypted.ciphertext),
+      ]));
+    } catch (err) {
+      logger.error("sendStickerAction", `Failed to encrypt E2EE sticker fanout to ${deviceJid}:`, err);
+    }
+  }
+
+  const msgNode = encodeNode("message", { to: toJid, type: "media", id: messageId }, [
+    encodeNode("participants", {}, participantNodes),
+    encodeNode("franking", {}, [
+      encodeNode("franking_tag", {}, frankingTag),
+    ]),
+    encodeNode("trace", {}, [
+      encodeNode("request_id", {}, Buffer.from(randomUUID().replace(/-/g, ""), "hex")),
+    ]),
+  ]);
+
+  await e2eeSocket.sendFrame(marshalBinary(msgNode));
+  ctx.outgoingE2EECache.remember({
+    kind: "dm",
+    chatJid: toJid,
+    messageId,
+    messageType: "sticker",
+    messageApp,
+    frankingTag,
+    createdAtMs: now(),
+  });
+  logger.info("sendStickerAction", `E2EE sticker ${stickerId} sent to ${toJid} with ${participantNodes.length} devices`);
+  return { messageId, timestampMs: now() };
 }
 
 export async function downloadMediaAction(ctx: ActionContext, input: DownloadMediaInput): Promise<Buffer> {

@@ -2,6 +2,7 @@ import type { MessengerEvent } from "../models/domain.ts";
 import type {
   E2EEEditMessageInput,
   SendLocationInput,
+  SendStickerInput,
   SendAttachmentItem,
   SendMediaInput,
   SendMessageInput,
@@ -144,6 +145,11 @@ export class FBClient {
 
   public async sendLocation(input: SendLocationInput): Promise<string> {
     return this.controller.sendLocation(input);
+  }
+
+  /** Send a sticker; E2EE DM threads get a native reference sticker. */
+  public async sendSticker(input: SendStickerInput) {
+    return this.controller.sendSticker(input);
   }
 
   public async sendTyping(input: TypingInput): Promise<void> {

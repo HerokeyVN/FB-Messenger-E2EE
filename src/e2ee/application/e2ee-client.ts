@@ -60,6 +60,7 @@ import {
   encodeAudioMessage,
   encodeDocumentMessage,
   encodeStickerMessage,
+  encodeReferenceStickerMessage,
   encodeReactionMessage,
   encodeEditMessage,
   encodeRevokeMessage,
@@ -432,6 +433,7 @@ export class E2EEClient {
   buildAudioMessage = encodeAudioMessage;
   buildDocumentMessage = encodeDocumentMessage;
   buildStickerMessage = encodeStickerMessage;
+  buildReferenceStickerMessage = encodeReferenceStickerMessage;
   buildReactionMessage = encodeReactionMessage;
   buildEditMessage = encodeEditMessage;
   buildLocationXMA = encodeLocationXMA;

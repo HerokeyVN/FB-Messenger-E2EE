@@ -387,6 +387,62 @@ export function encodeStickerMessage(m: MediaFields): Buffer {
   return new ProtoWriter().bytes(1, payload).build();
 }
 
+export interface ReferenceStickerOptions {
+  /** Platform sticker ID (doubles as the receiver fetch ID). */
+  stickerId: string;
+  /** Sticker width in pixels, when known. */
+  width?: number;
+  /** Sticker height in pixels, when known. */
+  height?: number;
+  /** Animated sticker (StickerTransport.Integral.isAnimated). */
+  isAnimated?: boolean;
+}
+
+/**
+ * Encode a ConsumerApplication sticker message that references a
+ * platform sticker instead of uploaded media - the shape native
+ * clients send for pack stickers. The StickerTransport carries an
+ * empty media integral; the sticker is identified purely by its
+ * receiver fetch ID, with a webp thumbnail descriptor and dimensions
+ * in the ancillary. Pair it with the sticker metadata JSON in the
+ * MessageApplication metadata (see sendStickerAction).
+ */
+export function encodeReferenceStickerMessage(opts: ReferenceStickerOptions): Buffer {
+  const width = optionalDimension(opts.width);
+  const height = optionalDimension(opts.height);
+
+  let transportAncillary = new ProtoWriter().string(2, "image/webp");
+  if (width !== undefined && height !== undefined) {
+    const thumbnail = new ProtoWriter().varint(3, width).varint(4, height).build();
+    transportAncillary = transportAncillary.bytes(3, thumbnail);
+  }
+  const transport = new ProtoWriter()
+    .bytes(1, Buffer.alloc(0))
+    .bytes(2, transportAncillary.build())
+    .build();
+
+  let integral = new ProtoWriter().bytes(1, transport);
+  if (opts.isAnimated) integral = integral.bool(2, true);
+  integral = integral.string(3, opts.stickerId);
+
+  let ancillary = new ProtoWriter();
+  if (height !== undefined) ancillary = ancillary.varint(2, height);
+  if (width !== undefined) ancillary = ancillary.varint(3, width);
+  ancillary = ancillary.bool(7, false).string(8, opts.stickerId);
+
+  const stickerTransport = new ProtoWriter()
+    .bytes(1, integral.build())
+    .bytes(2, ancillary.build())
+    .build();
+
+  const stickerMsg = new ProtoWriter()
+    .bytes(1, encodeMediaSubProtocol(stickerTransport))
+    .build();
+  const content = new ProtoWriter().bytes(12, stickerMsg).build();
+  const payload = new ProtoWriter().bytes(1, content).build();
+  return new ProtoWriter().bytes(1, payload).build();
+}
+
 export interface MessageKeyOptions {
   remoteJid?: string;
   fromMe?: boolean;

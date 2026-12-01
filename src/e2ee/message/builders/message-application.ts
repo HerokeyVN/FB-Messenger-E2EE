@@ -40,7 +40,8 @@ function encodeApplication(
   applicationBytes: Buffer,
   subProtocolVersion: number,
   replyTo?: ReplyToMeta,
-  group?: GroupMeta
+  group?: GroupMeta,
+  readonlyMetadata?: string
 ): {
   messageApp: Buffer;
   frankingKey: Buffer;
@@ -85,6 +86,13 @@ function encodeApplication(
     metadataWriter = metadataWriter.bytes(10, quoted);
   }
 
+  if (readonlyMetadata) {
+    // Metadata.readonlyMetadataDataclass (field 12): a JSON dataclass
+    // string some message kinds must carry (platform stickers stamp
+    // their pack/sticker IDs here).
+    metadataWriter = metadataWriter.string(12, readonlyMetadata);
+  }
+
   if (group) {
     // Batch grouping metadata: a native multi-photo pick sends each photo
     // as its own message but stamps all of them with one groupID plus
@@ -123,13 +131,14 @@ export interface GroupMeta {
 export function encodeMessageApplication(
   consumerAppBytes: Buffer,
   replyTo?: ReplyToMeta,
-  group?: GroupMeta
+  group?: GroupMeta,
+  readonlyMetadata?: string
 ): {
   messageApp: Buffer;
   frankingKey: Buffer;
   frankingTag: Buffer;
 } {
-  return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo, group);
+  return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo, group, readonlyMetadata);
 }
 
 export function encodeArmadilloMessageApplication(

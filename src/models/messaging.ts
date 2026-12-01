@@ -90,6 +90,14 @@ export interface SendStickerInput {
   threadId: string;
   stickerId: number;
   replyToMessageId?: string;
+  /** Sticker pack ID (E2EE only; stamped into the message metadata). */
+  stickerPackId?: string;
+  /** Sticker width in pixels (E2EE only). */
+  width?: number;
+  /** Sticker height in pixels (E2EE only). */
+  height?: number;
+  /** Animated sticker (E2EE only). */
+  isAnimated?: boolean;
 }
 
 export interface TypingInput {

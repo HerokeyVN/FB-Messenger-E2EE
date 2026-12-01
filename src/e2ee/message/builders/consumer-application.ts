@@ -261,9 +261,19 @@ function encodeStickerTransportPayload(m: MediaFields): Buffer {
     .build();
 }
 
+/**
+ * Encode the WACommon.SubProtocol carrying a single image media transport.
+ * This is the value of ImageMessage.image (ConsumerApplication) and of each
+ * entry of ImageGalleryMessage.images (ArmadilloApplication), so both send
+ * paths share the exact same per-image bytes.
+ */
+export function encodeImageSubProtocol(m: MediaFields): Buffer {
+  return encodeMediaSubProtocol(encodeImageTransportPayload(m));
+}
+
 /** Encode a ConsumerApplication image message. */
 export function encodeImageMessage(m: MediaFields): Buffer {
-  let w = new ProtoWriter().bytes(1, encodeMediaSubProtocol(encodeImageTransportPayload(m)));
+  let w = new ProtoWriter().bytes(1, encodeImageSubProtocol(m));
   if (m.caption) w = w.bytes(2, encodeMessageText(m.caption));
   const content = new ProtoWriter().bytes(2, w.build()).build();
   const payload = new ProtoWriter().bytes(1, content).build();

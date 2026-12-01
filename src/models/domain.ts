@@ -128,6 +128,7 @@ export interface MessengerMessage {
 export type E2EEMessageKind =
   | "text"
   | "image"
+  | "image-gallery"
   | "video"
   | "audio"
   | "document"
@@ -168,6 +169,12 @@ export interface E2EEMediaMessage extends BaseE2EEMessage {
   media?: unknown;
 }
 
+export interface E2EEImageGalleryMessage extends BaseE2EEMessage {
+  kind: "image-gallery";
+  /** Decoded WACommon.SubProtocol entries, one per photo in the gallery. */
+  media?: unknown;
+}
+
 export interface E2EEReactionMessage extends BaseE2EEMessage {
   kind: "reaction";
   reaction: string;
@@ -196,6 +203,7 @@ export type E2EEMessage =
   | E2EEReactionMessage
   | E2EEEditMessage
   | E2EERevokeMessage
+  | E2EEImageGalleryMessage
   | E2EEUnknownMessage;
 
 // Input types - messaging

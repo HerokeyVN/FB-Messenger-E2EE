@@ -10,6 +10,7 @@ export * from "./constants.ts";
 export { ProtoWriter } from "./proto/proto-writer.ts";
 export * from "./builders/client-payload.ts";
 export * from "./builders/consumer-application.ts";
+export * from "./builders/armadillo-application.ts";
 export * from "./builders/message-application.ts";
 export * from "./builders/message-transport.ts";
 export * from "./codecs/protobuf-codecs.ts";

@@ -57,9 +57,11 @@ await client.sendFiles({
 The behavior of `sendFiles` differs depending on whether the target thread is E2EE or not:
 
 - **Non-E2EE threads**: Bundles all files into a single Messenger message containing multiple attachments. Returns a single result object.
-- **E2EE threads**: The Messenger E2EE transport protocol **does not support multi-attachment payloads** in a single encrypted frame. Therefore, the attachments are sent sequentially as separate encrypted messages. 
-  - Optional fields like `caption` and `replyToMessageId` are only applied to the **first** attachment.
-  - Returns an array of result objects (one per attachment).
+- **E2EE threads**:
+  - **Multiple images (no caption)**: sent as ONE Armadillo image-gallery message (`ImageGalleryMessage`) - a single encrypted message carrying all photos, the same shape the native client produces. Returns a single result object with `directPaths` for every photo.
+  - **Anything else** (mixed types, non-image files, or a captioned send): the attachments are sent sequentially as separate encrypted messages.
+    - Optional fields like `caption` and `replyToMessageId` are only applied to the **first** attachment.
+    - Returns an array of result objects (one per attachment).
 
 ### **SendMultipleMediaInput**
 

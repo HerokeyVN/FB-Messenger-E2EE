@@ -55,6 +55,8 @@ import {
   encodeReactionMessage,
   encodeEditMessage,
   encodeRevokeMessage,
+  encodeImageGalleryMessage,
+  encodeArmadilloApplication,
 } from "../message/message-builder.ts";
 import type { ReplyToMeta } from "../message/builders/message-application.ts";
 import type { RawPreKeyBundle } from "../../models/e2ee.ts";
@@ -392,5 +394,7 @@ export class E2EEClient {
   buildEditMessage = encodeEditMessage;
   buildRevokeMessage = encodeRevokeMessage;
   buildMessageApplication = encodeMessageApplication;
+  buildImageGalleryMessage = encodeImageGalleryMessage;
+  buildArmadilloApplication = encodeArmadilloApplication;
   buildMessageTransport = encodeMessageTransport;
 }

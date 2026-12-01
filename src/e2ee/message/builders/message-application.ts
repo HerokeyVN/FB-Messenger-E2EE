@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { FB_CONSUMER_MESSAGE_VERSION } from "../constants.ts";
+import { FB_ARMADILLO_MESSAGE_VERSION, FB_CONSUMER_MESSAGE_VERSION } from "../constants.ts";
 import { ProtoWriter } from "../proto/proto-writer.ts";
 
 // MessageApplication encoding
@@ -28,11 +28,17 @@ export interface ReplyToMeta {
 }
 
 /**
- * Wrap a ConsumerApplication payload into a MessageApplication.
+ * Wrap an application payload into a MessageApplication.
  * Returns (messageApp bytes, frankingKey, frankingTag).
+ *
+ * subProtocolField selects the SubProtocolPayload oneof slot:
+ *   2 = consumerMessage (ConsumerApplication)
+ *   7 = armadillo (ArmadilloApplication)
  */
-export function encodeMessageApplication(
-  consumerAppBytes: Buffer,
+function encodeApplication(
+  subProtocolField: 2 | 7,
+  applicationBytes: Buffer,
+  subProtocolVersion: number,
   replyTo?: ReplyToMeta
 ): {
   messageApp: Buffer;
@@ -41,19 +47,19 @@ export function encodeMessageApplication(
 } {
   const frankingKey = randomBytes(32);
 
-  // SubProtocol { payload=consumerAppBytes, version=FB_CONSUMER_MESSAGE_VERSION }
+  // SubProtocol { payload=applicationBytes, version=subProtocolVersion }
   const subProtocol = new ProtoWriter()
-    .bytes(1, consumerAppBytes)
-    .varint(2, FB_CONSUMER_MESSAGE_VERSION)
+    .bytes(1, applicationBytes)
+    .varint(2, subProtocolVersion)
     .build();
 
   // MessageApplication.SubProtocolPayload {
   //   futureProof = PLACEHOLDER (field 1)
-  //   consumerMessage = WACommon.SubProtocol (field 2)
+  //   consumerMessage / armadillo = WACommon.SubProtocol (field 2 / 7)
   // }
   const payloadSubProto = new ProtoWriter()
     .varint(1, 0)
-    .bytes(2, subProtocol)
+    .bytes(subProtocolField, subProtocol)
     .build();
 
   // MessageApplication.Payload { subProtocol = payloadSubProto } (field 4)
@@ -90,4 +96,28 @@ export function encodeMessageApplication(
   const frankingTag = createHmac("sha256", frankingKey).update(messageApp).digest();
 
   return { messageApp, frankingKey, frankingTag };
+}
+
+/** Wrap a ConsumerApplication payload into a MessageApplication. */
+export function encodeMessageApplication(
+  consumerAppBytes: Buffer,
+  replyTo?: ReplyToMeta
+): {
+  messageApp: Buffer;
+  frankingKey: Buffer;
+  frankingTag: Buffer;
+} {
+  return encodeApplication(2, consumerAppBytes, FB_CONSUMER_MESSAGE_VERSION, replyTo);
+}
+
+/** Wrap an ArmadilloApplication payload into a MessageApplication. */
+export function encodeArmadilloApplication(
+  armadilloBytes: Buffer,
+  replyTo?: ReplyToMeta
+): {
+  messageApp: Buffer;
+  frankingKey: Buffer;
+  frankingTag: Buffer;
+} {
+  return encodeApplication(7, armadilloBytes, FB_ARMADILLO_MESSAGE_VERSION, replyTo);
 }

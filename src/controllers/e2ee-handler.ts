@@ -799,6 +799,7 @@ export class E2EEHandler {
     if (content.audioMessage) return { ...common, kind: "audio", media: content.audioMessage };
     if (content.documentMessage) return { ...common, kind: "document", media: content.documentMessage };
     if (content.stickerMessage) return { ...common, kind: "sticker", media: content.stickerMessage };
+    if (content.imageGalleryMessage) return { ...common, kind: "image-gallery", media: content.imageGalleryMessage.images };
 
     if (content.reactionMessage) {
       return {

@@ -180,6 +180,7 @@ export class EventMapper {
       if (Array.isArray(e2eeData.attachments) && e2eeData.attachments.length > 0) data.attachments = e2eeData.attachments;
       if (Array.isArray(e2eeData.mentions) && e2eeData.mentions.length > 0) data.mentions = e2eeData.mentions;
       if (e2eeData.media) data.media = e2eeData.media;
+      if (e2eeData.location) data.location = e2eeData.location;
       if (e2eeData.viewOnce) data.viewOnce = true;
       if (e2eeData.ephemeralType) data.ephemeralType = str(e2eeData.ephemeralType);
       if (e2eeData.raw) data.raw = e2eeData.raw;
@@ -245,7 +246,7 @@ export class EventMapper {
   }
 
   private isE2EEMessageKind(value: string): value is E2EEMessageKind {
-    return ["text", "image", "video", "audio", "document", "sticker", "reaction", "edit", "revoke", "unknown"].includes(value);
+    return ["text", "image", "video", "audio", "document", "sticker", "location", "reaction", "edit", "revoke", "unknown"].includes(value);
   }
 
   private normalizeE2EEChat(jid: string): { threadId: string; chatJid: string; isGroup: boolean } {

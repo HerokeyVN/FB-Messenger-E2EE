@@ -118,6 +118,41 @@ await client.editMessage({
 
 ---
 
+## `sendLocation(input)`
+
+Sends a location pin. On E2EE threads the pin travels as the native
+Armadillo extended-content (XMA) location card - a CTA whose native
+URL carries the coordinates, plus title and subtitle text - so the
+official apps render it as a location card. On other threads it falls
+back to the classic location attachment.
+
+```typescript
+const messageId = await client.sendLocation({
+  threadId: "100042415119261.0@msgr",
+  latitude: 10.832705,
+  longitude: 106.688061,
+  name: "Pinned location",
+  address: "145/65 Tran Ba Giao, Ho Chi Minh",
+});
+```
+
+**SendLocationInput**
+
+| Field | Type | Description |
+|---|---|---|
+| `threadId` | `string` | The thread to send the pin to. |
+| `latitude` | `number` | Latitude in decimal degrees. |
+| `longitude` | `number` | Longitude in decimal degrees. |
+| `name` | `string` (optional) | Card title; defaults to "Pinned location" on E2EE threads. |
+| `address` | `string` (optional) | Card subtitle (E2EE only). |
+| `previewImage` | `Buffer` (optional) | Map snapshot image uploaded as the card preview (E2EE only). Note: preview cards currently render on Messenger web and FB Lite; the official mobile app does not display them yet. Without a preview the card renders text-only everywhere. |
+
+Incoming native location shares surface as `e2ee_message` events
+with `kind: "location"` and a `location` object carrying `latitude`,
+`longitude`, `name` and `address`.
+
+---
+
 ## `sendTyping(input)`
 
 Sends E2EE chatstate (`composing` / `paused`) over the Noise socket. This shows the typing bubble to the other user.

@@ -6,6 +6,13 @@ import { FacebookGatewayService } from "./facebook-gateway.service.ts";
 export class MessagingService {
   public constructor(private readonly gateway: FacebookGatewayService) {}
 
+  public async sendLocation(
+    api: FCAApi,
+    input: { threadId: string; latitude: number; longitude: number },
+  ): Promise<Record<string, unknown>> {
+    return this.gateway.sendLocationMessage(api, input.threadId, input.latitude, input.longitude);
+  }
+
   public async sendText(api: FCAApi, input: SendMessageInput): Promise<Record<string, unknown>> {
     return this.gateway.sendMessage(api, input.threadId, input.text, input.replyToMessageId);
   }

@@ -1,6 +1,7 @@
 import type { MessengerEvent } from "../models/domain.ts";
 import type {
   E2EEEditMessageInput,
+  SendLocationInput,
   SendAttachmentItem,
   SendMediaInput,
   SendMessageInput,
@@ -139,6 +140,10 @@ export class FBClient {
 
   public async editMessage(input: E2EEEditMessageInput): Promise<void> {
     await this.controller.editMessage(input);
+  }
+
+  public async sendLocation(input: SendLocationInput): Promise<string> {
+    return this.controller.sendLocation(input);
   }
 
   public async sendTyping(input: TypingInput): Promise<void> {

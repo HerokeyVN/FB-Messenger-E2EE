@@ -16,6 +16,7 @@ import {
 import type { ActionContext } from "../core/action-context.ts";
 import {
   editMessageAction,
+  sendLocationAction,
   sendMessageAction,
   sendReactionAction,
   unsendMessageAction,
@@ -61,6 +62,7 @@ import type {
   DeleteThreadInput,
   DownloadMediaInput,
   E2EEEditMessageInput,
+  SendLocationInput,
   GetUserInfoInput,
   MarkReadInput,
   MuteThreadInput,
@@ -595,6 +597,17 @@ export class ClientController {
    */
   public async editMessage(input: E2EEEditMessageInput): Promise<void> {
     return editMessageAction(this.getActionContext(), input);
+  }
+
+  /**
+   * Send a location pin.
+   *
+   * - **E2EE threads**: Sends an encrypted `ConsumerApplication { content { locationMessage } }`
+   *   payload over the Noise socket (DM and group fanout).
+   * - **Non-E2EE threads**: Falls back to the `fca-unofficial` location attachment.
+   */
+  public async sendLocation(input: SendLocationInput): Promise<string> {
+    return sendLocationAction(this.getActionContext(), input);
   }
 
   public async sendTyping(input: TypingInput): Promise<void> {

@@ -5,6 +5,7 @@ export * from "./send-e2ee-revoke.action.ts";
 export * from "./reaction.action.ts";
 export * from "./unsend.action.ts";
 export * from "./edit.action.ts";
+export * from "./send-location.action.ts";
 export * from "./send-typing.action.ts";
 export * from "./mark-read.action.ts";
 export * from "./listen.action.ts";

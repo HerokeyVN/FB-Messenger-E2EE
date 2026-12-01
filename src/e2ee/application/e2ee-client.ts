@@ -50,6 +50,8 @@ import {
   encodeArmadilloMessageApplication,
   encodeRavenImageMessage,
   encodeRavenVideoMessage,
+  encodeLocationXMA,
+  encodeLocationPreviewTransport,
   encodeMessageTransport,
   MessageBuilder,
   encodeTextMessage,
@@ -432,6 +434,8 @@ export class E2EEClient {
   buildStickerMessage = encodeStickerMessage;
   buildReactionMessage = encodeReactionMessage;
   buildEditMessage = encodeEditMessage;
+  buildLocationXMA = encodeLocationXMA;
+  buildLocationPreviewTransport = encodeLocationPreviewTransport;
   buildRevokeMessage = encodeRevokeMessage;
   buildMessageApplication = encodeMessageApplication;
   buildArmadilloMessageApplication = encodeArmadilloMessageApplication;

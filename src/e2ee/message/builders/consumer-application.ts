@@ -226,6 +226,46 @@ function encodeImageTransportPayload(m: MediaFields): Buffer {
     .build();
 }
 
+/**
+ * Encode the ImageTransport carried as an XMA location card preview.
+ * Mirrors the native preview shape: the transport ancillary carries
+ * only the mimetype and upload object ID (no file length, no
+ * thumbnail), and the image ancillary carries dimensions plus the
+ * scans sidecar; scan lengths are written only for multi-scan images
+ * (native single-scan previews omit them).
+ */
+export function encodeLocationPreviewTransport(m: MediaFields): Buffer {
+  const integral = new ProtoWriter()
+    .bytes(1, m.fileSHA256)
+    .bytes(2, m.mediaKey)
+    .bytes(3, m.fileEncSHA256)
+    .string(4, m.directPath)
+    .uint64_varint(5, mediaKeyTimestampSeconds(m))
+    .build();
+
+  let transportAncillary = new ProtoWriter().string(2, m.mimeType);
+  if (m.objectId) transportAncillary = transportAncillary.string(4, m.objectId);
+  const transport = new ProtoWriter()
+    .bytes(1, integral)
+    .bytes(2, transportAncillary.build())
+    .build();
+
+  const width = optionalDimension(m.width);
+  const height = optionalDimension(m.height);
+  let ancillary = new ProtoWriter();
+  if (height !== undefined) ancillary = ancillary.varint(1, height);
+  if (width !== undefined) ancillary = ancillary.varint(2, width);
+  if (m.scansSidecar && m.scansSidecar.length > 0) ancillary = ancillary.bytes(3, m.scansSidecar);
+  if (m.scanLengths && m.scanLengths.length > 1) {
+    for (const len of m.scanLengths) ancillary = ancillary.varint(4, len);
+  }
+
+  return new ProtoWriter()
+    .bytes(1, encodeMediaTransportIntegral(transport))
+    .bytes(2, ancillary.build())
+    .build();
+}
+
 function encodeVideoTransportPayload(m: MediaFields): Buffer {
   const width = optionalDimension(m.width);
   const height = optionalDimension(m.height);

@@ -250,6 +250,24 @@ message Armadillo {
             optional EphemeralType ephemeralType = 1;
         }
 
+        message ExtendedContentMessage {
+            message CTA {
+                optional uint32 buttonType = 1;
+                optional string title = 2;
+                optional string actionURL = 3;
+                optional string nativeURL = 4;
+            }
+
+            optional uint32 targetType = 2;
+            optional string targetID = 4;
+            optional uint32 xmaLayoutType = 6;
+            repeated CTA ctas = 7;
+            repeated WACommon.SubProtocol previews = 8;
+            optional string titleText = 9;
+            optional string subtitleText = 10;
+            optional uint32 overlayIconGlyph = 16;
+        }
+
         message CommonSticker {
             enum StickerType {
                 SMALL_LIKE = 1;
@@ -263,7 +281,7 @@ message Armadillo {
         oneof content {
             CommonSticker commonSticker = 1;
             ScreenshotAction screenshotAction = 3;
-            // waArmadilloXMA.ExtendedContentMessage extendedContentMessage = 4;
+            ExtendedContentMessage extendedContentMessage = 4;
             RavenMessage ravenMessage = 5;
             RavenActionNotifMessage ravenActionNotifMessage = 6;
             ExtendedContentMessageWithSear extendedMessageContentWithSear = 7;

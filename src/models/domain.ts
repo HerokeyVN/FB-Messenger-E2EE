@@ -133,6 +133,7 @@ export type E2EEMessageKind =
   | "audio"
   | "document"
   | "sticker"
+  | "location"
   | "reaction"
   | "edit"
   | "revoke"
@@ -173,6 +174,16 @@ export interface E2EEMediaMessage extends BaseE2EEMessage {
   ephemeralType?: string;
 }
 
+export interface E2EELocationMessage extends BaseE2EEMessage {
+  kind: "location";
+  location: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    address?: string;
+  };
+}
+
 export interface E2EEImageGalleryMessage extends BaseE2EEMessage {
   kind: "image-gallery";
   /** Decoded WACommon.SubProtocol entries, one per photo in the gallery. */
@@ -208,6 +219,7 @@ export type E2EEMessage =
   | E2EEEditMessage
   | E2EERevokeMessage
   | E2EEImageGalleryMessage
+  | E2EELocationMessage
   | E2EEUnknownMessage;
 
 // Input types - messaging

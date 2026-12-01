@@ -799,6 +799,37 @@ export class E2EEHandler {
     if (content.audioMessage) return { ...common, kind: "audio", media: content.audioMessage };
     if (content.documentMessage) return { ...common, kind: "document", media: content.documentMessage };
     if (content.stickerMessage) return { ...common, kind: "sticker", media: content.stickerMessage };
+    const xma = content.extendedContentMessage;
+    if (xma && (Number(xma.targetType) === 2002 || Number(xma.targetType) === 2003)) {
+      const url = xma.ctas?.[0]?.nativeURL ?? "";
+      const match = /[?&]lat=(-?[\d.]+)&long=(-?[\d.]+)/.exec(url);
+      if (match) {
+        return {
+          ...common,
+          kind: "location",
+          location: {
+            latitude: Number(match[1]),
+            longitude: Number(match[2]),
+            name: xma.titleText,
+            address: xma.subtitleText,
+          },
+        };
+      }
+    }
+
+    if (content.locationMessage) {
+      const loc = content.locationMessage.location ?? {};
+      return {
+        ...common,
+        kind: "location",
+        location: {
+          latitude: loc.degreesLatitude,
+          longitude: loc.degreesLongitude,
+          name: loc.name,
+          address: content.locationMessage.address,
+        },
+      };
+    }
     if (content.imageGalleryMessage) return { ...common, kind: "image-gallery", media: content.imageGalleryMessage.images };
 
     const raven = content.ravenMessageMsgr ?? content.ravenMessage;

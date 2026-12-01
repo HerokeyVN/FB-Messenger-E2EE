@@ -78,6 +78,17 @@ export class FacebookGatewayService {
     return (response ?? {}) as Record<string, unknown>;
   }
 
+  public async sendLocationMessage(
+    api: FCAApi,
+    threadId: string,
+    latitude: number,
+    longitude: number,
+  ): Promise<Record<string, unknown>> {
+    const payload = { location: { latitude, longitude, current: true } };
+    const response = await Promise.resolve(api.sendMessage(payload as any, threadId));
+    return (response ?? {}) as Record<string, unknown>;
+  }
+
   public async sendAttachmentMessage(
     api: FCAApi,
     input: {

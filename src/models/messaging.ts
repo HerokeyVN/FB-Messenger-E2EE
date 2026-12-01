@@ -129,6 +129,22 @@ export interface UnsendMessageInput {
   fromMe?: boolean;
 }
 
+export interface SendLocationInput {
+  threadId: string;
+  latitude: number;
+  longitude: number;
+  /** Optional place name shown with the pin. */
+  name?: string;
+  /** Optional street address shown under the pin (E2EE only). */
+  address?: string;
+  /**
+   * Optional map snapshot image (JPEG/PNG bytes) uploaded as the E2EE
+   * card preview, mirroring the native location card. Without it the
+   * card renders text-only.
+   */
+  previewImage?: Buffer;
+}
+
 export interface E2EEEditMessageInput {
   /** The thread ID (or E2EE chat JID) containing the message. */
   threadId: string;

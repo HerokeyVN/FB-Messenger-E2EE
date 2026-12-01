@@ -20,6 +20,9 @@ MIME types are automatically inferred from the `fileName` when omitted.
 > native clients send. The transcode is built into the library and adds
 > no runtime dependencies.
 
+GIF files are sent as image messages with the original GIF bytes;
+receiving clients animate them inline.
+
 ### `sendImage`
 ```typescript
 await client.sendImage({

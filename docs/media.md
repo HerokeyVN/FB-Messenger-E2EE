@@ -13,6 +13,13 @@ The library provides dedicated helpers to encrypt, upload, and send E2EE media f
 
 MIME types are automatically inferred from the `fileName` when omitted.
 
+> [!NOTE]
+> PNG images are transcoded to JPEG before upload, because receiving
+> clients only render JPEG image blobs. The message keeps the original
+> PNG metadata (MIME type, dimensions, and byte length), matching what
+> native clients send. The transcode is built into the library and adds
+> no runtime dependencies.
+
 ### `sendImage`
 ```typescript
 await client.sendImage({

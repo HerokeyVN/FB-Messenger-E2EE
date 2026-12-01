@@ -16,6 +16,8 @@ import type { DeviceStore } from "../store/device-store.ts";
 import type { MediaTypeKey } from "../media/media-crypto.ts";
 import { encryptMedia, decryptMedia, expandMediaKey } from "../media/media-crypto.ts";
 import { jpegScanLengths, computeScansSidecar } from "../media/image-scans.ts";
+import { isPng } from "../media/png-decode.ts";
+import { transcodePngToJpeg } from "../media/png-to-jpeg.ts";
 import {
   encryptDM,
   decryptDM,
@@ -355,7 +357,19 @@ export class E2EEClient {
   ): Promise<E2EEEncryptMediaResult> {
     const mmsTypeStr = MmsType[type] as MmsTypeStr;
     // Normalize PNG uploads to end exactly at IEND (see trimPngTrailingData).
-    const plainData = type === "image" ? trimPngTrailingData(data) : data;
+    const trimmedData = type === "image" ? trimPngTrailingData(data) : data;
+    // Receiving clients only render JPEG image blobs, so PNG sources are
+    // transcoded to JPEG before upload (the message keeps the original
+    // metadata, including the original byte length, like native clients).
+    let plainData = trimmedData;
+    let reportedFileLength: number | undefined;
+    if (type === "image" && isPng(trimmedData)) {
+      const jpeg = transcodePngToJpeg(trimmedData);
+      if (jpeg) {
+        plainData = jpeg;
+        reportedFileLength = trimmedData.length;
+      }
+    }
     const encrypted = encryptMedia(plainData, type);
     const uploaded = await uploadMedia(uploadConfig, encrypted.dataToUpload, encrypted.fileEncSHA256, mmsTypeStr, {
       refreshConfig,
@@ -393,7 +407,7 @@ export class E2EEClient {
       mediaFields: {
         mimeType,
         fileSHA256: encrypted.fileSHA256,
-        fileLength: encrypted.fileLength,
+        fileLength: reportedFileLength ?? encrypted.fileLength,
         mediaKey: encrypted.mediaKey,
         fileEncSHA256: encrypted.fileEncSHA256,
         directPath: uploaded.directPath,

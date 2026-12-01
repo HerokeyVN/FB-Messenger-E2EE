@@ -19,7 +19,7 @@ import { createHmac } from "node:crypto";
  * contributes the first 10 bytes of HMAC-SHA256(macKey, prefix || chunk),
  * where the prefix is the IV for the first chunk and the 16 bytes of the
  * blob immediately preceding the chunk otherwise - the same sliding-window
- * construction whatsmeow uses for the video streaming sidecar.
+ * construction used for video streaming sidecars.
  */
 
 /** Return the scan lengths of a JPEG, or undefined when not a parseable JPEG. */

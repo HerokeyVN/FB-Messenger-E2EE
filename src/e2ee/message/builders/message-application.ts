@@ -47,7 +47,11 @@ function encodeApplication(
   frankingKey: Buffer;
   frankingTag: Buffer;
 } {
-  const frankingKey = randomBytes(32);
+  // Native clients stamp a 19-byte franking key and an explicit
+  // isForwarded=false (metadata field 6); a 32-byte key or a missing
+  // isForwarded makes the official app drop quoted messages entirely
+  // (plain messages are tolerated). Verified live 2026-12-01.
+  const frankingKey = randomBytes(19);
 
   // SubProtocol { payload=applicationBytes, version=subProtocolVersion }
   const subProtocol = new ProtoWriter()
@@ -69,6 +73,7 @@ function encodeApplication(
 
   // MessageApplication_Metadata { frankingKey=8, frankingVersion=9, quotedMessage=10 }
   let metadataWriter = new ProtoWriter()
+    .varint(6, 0) // isForwarded=false, written explicitly like native clients
     .bytes(8, frankingKey)
     .varint(9, 0); // frankingVersion
 
@@ -78,11 +83,16 @@ function encodeApplication(
     //   remoteJID  = field 2 (JID of the chat/thread, NOT the sender)
     //   participant = field 3 (JID of the original sender; same as remoteJID for DM)
     // }
-    const quoted = new ProtoWriter()
-      .string(1, replyTo.messageId)
-      .string(2, replyTo.chatJid)
-      .string(3, replyTo.senderJid)
-      .build();
+    // Native DM quotes carry only stanzaID + participant (no remoteJID);
+    // a remoteJID on a DM quote makes the official app drop the whole
+    // message (verified live 2026-12-01: quoted sends never arrived,
+    // plain sends did). Groups keep remoteJID (the group JID).
+    const bareJid = (jid: string) => jid.replace(/^(\d+)\.\d+(@msgr)$/, "$1$2");
+    const quotedWriter = new ProtoWriter().string(1, replyTo.messageId);
+    if (replyTo.chatJid.includes("@g.us")) {
+      quotedWriter.string(2, replyTo.chatJid);
+    }
+    const quoted = quotedWriter.string(3, bareJid(replyTo.senderJid)).build();
     metadataWriter = metadataWriter.bytes(10, quoted);
   }
 

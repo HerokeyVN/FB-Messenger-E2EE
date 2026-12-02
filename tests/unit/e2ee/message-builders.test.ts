@@ -178,11 +178,14 @@ describe("message builders", () => {
     expect(decoded.payload.subProtocol.consumerMessage.version).toBe(FB_CONSUMER_MESSAGE_VERSION);
     expect(decoded.payload.subProtocol.consumerMessage.payload).toEqual(consumer);
     expect(decoded.metadata.frankingKey).toEqual(frankingKey);
-    expect(frankingKey.length).toBe(32);
+    expect(frankingKey.length).toBe(19); // native clients stamp a 19-byte franking key
     expect(frankingTag.length).toBe(32);
     expect(decoded.metadata.quotedMessage.stanzaID).toBe("mid.quote");
-    expect(decoded.metadata.quotedMessage.remoteJID).toBe("123456789.0@msgr");
-    expect(decoded.metadata.quotedMessage.participant).toBe("100.1@msgr");
+    // Native DM quotes omit remoteJID and use the bare participant JID;
+    // writing remoteJID here made the official app drop the whole message
+    // (verified live 2026-12-01).
+    expect(decoded.metadata.quotedMessage.remoteJID).toBeUndefined();
+    expect(decoded.metadata.quotedMessage.participant).toBe("100@msgr");
   });
 
   it("encodes MessageTransport with app payload, DSM, SKDM, and backup directive", () => {

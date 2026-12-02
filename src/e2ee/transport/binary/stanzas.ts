@@ -17,6 +17,12 @@ export function encodePresenceAvailable(passive?: string): Buffer {
   return marshal(encodeNode("presence", attrs));
 }
 
+export function encodeChatState(fromJid: string, toJid: string, state: "composing" | "paused"): Buffer {
+  return marshal(encodeNode("chatstate", { from: fromJid, to: toJid }, [
+    encodeNode(state, {}),
+  ]));
+}
+
 export function encodePrimingNode(sessionId: string): Buffer {
   const unifiedSession = encodeNode("unified_session", { id: sessionId });
   const offlineNode = encodeNode("offline", {});

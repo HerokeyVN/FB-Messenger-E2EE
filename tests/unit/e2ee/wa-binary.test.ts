@@ -1,4 +1,4 @@
-import { BinaryDecoder, unmarshal, type Node, BinaryToken, encodePresenceAvailable, encodeKeepAlive, encodeSetPassive, encodePrimingNode, encodeIQ, encodePreKeyUpload, buildUnifiedSessionId, encodeNode, marshal } from "../../../src/e2ee/transport/binary/wa-binary.ts";
+import { BinaryDecoder, unmarshal, type Node, BinaryToken, encodeChatState, encodePresenceAvailable, encodeKeepAlive, encodeSetPassive, encodePrimingNode, encodeIQ, encodePreKeyUpload, buildUnifiedSessionId, encodeNode, marshal } from "../../../src/e2ee/transport/binary/wa-binary.ts";
 
 describe("wa-binary", () => {
   describe("unmarshal", () => {
@@ -124,4 +124,23 @@ describe("wa-binary", () => {
     });
   });
 
+});
+
+describe("encodeChatState", () => {
+  it("should encode a composing chatstate", () => {
+    const node: any = unmarshal(encodeChatState("111.2@msgr", "222.0@msgr", "composing"));
+    expect(node.tag).toBe("chatstate");
+    expect(node.attrs).toMatchObject({ from: "111.2@msgr", to: "222.0@msgr" });
+    const children = Array.isArray(node.content) ? node.content : [];
+    expect(children).toHaveLength(1);
+    expect(children[0].tag).toBe("composing");
+  });
+
+  it("should encode a paused chatstate", () => {
+    const node: any = unmarshal(encodeChatState("111.2@msgr", "333@g.us", "paused"));
+    expect(node.tag).toBe("chatstate");
+    const children = Array.isArray(node.content) ? node.content : [];
+    expect(children).toHaveLength(1);
+    expect(children[0].tag).toBe("paused");
+  });
 });

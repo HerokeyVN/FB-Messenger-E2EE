@@ -157,6 +157,8 @@ with `kind: "location"` and a `location` object carrying `latitude`,
 
 Sends E2EE chatstate (`composing` / `paused`) over the Noise socket. This shows the typing bubble to the other user.
 
+For non-E2EE threads it falls back to `fca-unofficial` typing. Typing is best-effort: `sendTyping` never throws, so a missing E2EE socket or an FCA api without an MQTT listener (for example with `listenFca: false`) is skipped silently.
+
 ```typescript
 // Start typing
 await client.sendTyping({ threadId: "1234567890.0@msgr", isTyping: true });

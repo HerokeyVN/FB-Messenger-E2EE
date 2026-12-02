@@ -36,6 +36,7 @@ const client = new FBClient(options: ClientOptions);
 | `platform` | `"facebook" \| "messenger"` | Login platform hint. Defaults to `"facebook"`. |
 | `loginFca` | `FcaLoginFunction` | FCA login function. One of `loginFca` or `fcaApi` is required (see below). |
 | `fcaApi` | `FCAApi` | Pre-logged-in FCA api instance to borrow. One of `loginFca` or `fcaApi` is required (see below). |
+| `listenFca` | `boolean` | Whether `connect()` starts the FCA MQTT listener for plaintext events. Defaults to `true`; set to `false` when your app already runs its own FCA listener for the account (see below). |
 
 ### FCA bootstrap (required)
 
@@ -80,6 +81,13 @@ const client = new FBClient({ fcaApi: api });
 ```
 
 When both are set, `fcaApi` takes precedence and `loginFca` is ignored.
+
+**`listenFca`** - by default `connect()` also starts the FCA api's
+MQTT listener and forwards plaintext (non-E2EE) events through
+`onEvent`. If your app already listens on its own FCA connection for
+the same account, set `listenFca: false`: Facebook serves one iris
+sync queue per account, so two listeners starve each other. E2EE
+messaging does not use this listener and is unaffected.
 
 ---
 

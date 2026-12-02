@@ -217,7 +217,9 @@ export class ClientController {
     this.api = api;
     this.watchAppState(api);
 
-    void listenAction(this.getActionContext());
+    if (authConfig.listenFca !== false) {
+      void listenAction(this.getActionContext());
+    }
 
     this.userId = userId;
     return { userId };

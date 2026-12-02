@@ -15,4 +15,5 @@ export interface AuthConfig {
   platform: Platform;
   loginFca?: FcaLoginFunction;
   fcaApi?: FCAApi;
+  listenFca?: boolean;
 }

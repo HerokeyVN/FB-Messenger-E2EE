@@ -110,6 +110,7 @@ export class FBClient {
         platform: this.options.platform ?? "facebook",
         loginFca: this.options.loginFca,
         fcaApi: this.options.fcaApi,
+        listenFca: this.options.listenFca,
       },
       this.options.sessionStorePath,
     );

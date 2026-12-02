@@ -28,6 +28,15 @@ export interface ClientOptions {
    * Takes precedence over loginFca and makes appState optional.
    */
   fcaApi?: FCAApi;
+  /**
+   * Whether connect() starts the FCA MQTT listener that forwards
+   * plaintext (non-E2EE) events. Defaults to true. Set to false when
+   * the embedding app runs its own FCA listener for the same account:
+   * two iris sync queues for one account starve each other, and the
+   * library does not need this listener for E2EE traffic, which runs
+   * over its own socket.
+   */
+  listenFca?: boolean;
 }
 
 export interface SessionData {

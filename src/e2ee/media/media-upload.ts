@@ -1,4 +1,5 @@
 import type { MediaUploadConfig, MediaUploadResult, MmsTypeStr } from "../../models/media.ts";
+import { logger } from "../../utils/logger.ts";
 export type { MediaUploadConfig, MediaUploadResult, MmsTypeStr };
 
 export function toMediaUploadToken(fileEncSHA256: Buffer): string {
@@ -71,8 +72,8 @@ export async function uploadMedia(
 
     // On 401, try to refresh config and retry
     if (resp.status === 401 && attempt < maxRetries && options?.refreshConfig) {
-      const body = await resp.text().catch(() => "");
-      console.warn(`Media upload 401 (attempt ${attempt + 1}), refreshing config...`, body.slice(0, 200));
+      await resp.text().catch(() => "");
+      logger.debug("mediaUpload", `Media upload 401 (attempt ${attempt + 1}), refreshing config...`);
       currentConfig = await options.refreshConfig();
       if (!currentConfig.auth) {
         throw new Error("Media upload refresh returned empty auth token");

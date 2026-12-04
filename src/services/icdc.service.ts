@@ -18,6 +18,16 @@ export interface ICDCRegisterResponse {
   wa_device_id: number;
 }
 
+export class HttpStatusError extends Error {
+  constructor(
+    public readonly status: number,
+    body: string,
+  ) {
+    super(`HTTP error ${status}: ${body}`);
+    this.name = "HttpStatusError";
+  }
+}
+
 export class ICDCService {
   private readonly baseUrl = "https://reg-e2ee.facebook.com/v2";
   private readonly origin = "https://www.messenger.com";
@@ -45,7 +55,9 @@ export class ICDCService {
 
     // Fetch current ICDC state
     const fetchResp = await this.fetchICDC(fbid, deviceStore.facebookUUID, appId, fbCat);
-    if (fetchResp.status !== 200) {
+    // Status 404 here means the device has no ICDC record yet (see
+    // fetchICDC); registration then proceeds with an empty identity list.
+    if (fetchResp.status !== 200 && fetchResp.status !== 404) {
       throw new Error(`ICDC fetch failed with status ${fetchResp.status}`);
     }
 
@@ -137,7 +149,18 @@ export class ICDCService {
     form.set("app_id", appId);
     form.set("fb_cat", fbCat);
 
-    return this.post<ICDCFetchResponse>("fb_icdc_fetch", form);
+    try {
+      return await this.post<ICDCFetchResponse>("fb_icdc_fetch", form);
+    } catch (err) {
+      if (err instanceof HttpStatusError && err.status === 404) {
+        // A device that was never registered has no ICDC record yet; the
+        // server answers 404 instead of an empty list. Treat it as an
+        // empty record so registration can proceed to fb_register_v2.
+        logger.debug("ICDCService", "No ICDC record found (404), treating as empty record");
+        return { device_identities: [], icdc_seq: 0, status: 404 };
+      }
+      throw err;
+    }
   }
 
   private async post<T>(endpoint: string, body: URLSearchParams): Promise<T> {
@@ -160,7 +183,7 @@ export class ICDCService {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`HTTP error ${response.status}: ${text}`);
+      throw new HttpStatusError(response.status, text);
     }
 
     return response.json() as Promise<T>;

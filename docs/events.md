@@ -85,6 +85,7 @@ Here is a list of events you can subscribe to:
 - `e2ee_message` (Fired on a decrypted E2EE message)
 - `e2ee_reaction`
 - `e2ee_receipt`
+- `e2ee_chat_delete` (Fired when a chat is deleted on another device of the account; data carries the deleted threadId/chatJid)
 - `disconnected`
 - `reconnected`
 - `ready`

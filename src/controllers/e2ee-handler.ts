@@ -18,6 +18,7 @@ import {
   generateSignedPreKey
 } from "../e2ee/signal/prekey-manager.ts";
 import { str, num, now } from "../utils/fca-utils.ts";
+import { extractChatDeletes } from "../e2ee/message/metadata-sync.ts";
 import type { DeviceStore } from "../e2ee/store/device-store.ts";
 import type { FacebookE2EESocket } from "../e2ee/transport/noise/noise-socket.ts";
 import type { E2EEClient } from "../e2ee/application/e2ee-client.ts";
@@ -389,6 +390,24 @@ export class E2EEHandler {
     }
 
     if (!appMessage) return false;
+
+    const chatDeletes = extractChatDeletes(appMessage);
+    if (chatDeletes.length > 0) {
+      const senderId = this.parseMessengerJid(senderJid).user;
+      for (const del of chatDeletes) {
+        this.eventMapper.emitMappedEvent({
+          type: "e2ee_chat_delete",
+          data: {
+            threadId: del.chatJid,
+            chatJid: del.chatJid,
+            senderJid,
+            senderId,
+            timestampMs: del.actionTimestampMs ?? now(),
+          },
+        });
+      }
+      return true;
+    }
 
     const normalized = this.normalizeE2EEMessage(appMessage, senderJid, chatJid, messageId, messageApp);
     if (!normalized) return false;

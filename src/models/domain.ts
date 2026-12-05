@@ -314,6 +314,17 @@ export type MessengerEvent =
     };
   }
   | {
+    type: "e2ee_chat_delete";
+    data: {
+      /** Thread deleted on another device of the account (bare user id for DMs, group JID for groups). */
+      threadId: string;
+      chatJid: string;
+      senderJid: string;
+      senderId: string;
+      timestampMs: number;
+    };
+  }
+  | {
     type: "disconnected";
     data: { isE2EE?: boolean };
   }

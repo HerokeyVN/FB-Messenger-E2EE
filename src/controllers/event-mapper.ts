@@ -230,6 +230,22 @@ export class EventMapper {
       return;
     }
 
+    if (type === "e2ee_chat_delete" || type === "e2eeChatDelete") {
+      const d = rawEvent.data as Record<string, unknown> | undefined ?? rawEvent;
+      const chat = this.normalizeE2EEChat(str(d.chatJid || d.threadId));
+      this.emit({
+        type: "e2ee_chat_delete",
+        data: {
+          threadId: chat.threadId,
+          chatJid: chat.chatJid,
+          senderJid: str(d.senderJid),
+          senderId: str(d.senderId),
+          timestampMs: num(d.timestampMs) || now(),
+        },
+      });
+      return;
+    }
+
     // Raw fallback
     this.emit({ type: "raw", data: rawEvent });
   }

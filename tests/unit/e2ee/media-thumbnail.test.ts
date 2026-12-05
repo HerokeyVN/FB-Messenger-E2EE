@@ -2,7 +2,9 @@ import { describe, it, expect } from "@jest/globals";
 import {
   decodeConsumerApplication,
   decodeImageTransport,
+  decodeVideoTransport,
   encodeImageMessage,
+  encodeVideoMessage,
 } from "../../../src/e2ee/message/message-builder.ts";
 import { probeImageSize } from "../../../src/utils/image-size.ts";
 import type { MediaFields } from "../../../src/e2ee/message/message-builder.ts";
@@ -88,5 +90,46 @@ describe("probeImageSize", () => {
   it("returns undefined for unknown data", () => {
     expect(probeImageSize(Buffer.from("not an image at all"))).toBeUndefined();
     expect(probeImageSize(Buffer.alloc(0))).toBeUndefined();
+  });
+});
+
+describe("video transport encoding (native parity)", () => {
+  const videoMedia: MediaFields = {
+    ...media,
+    mimeType: "video/mp4",
+    streamingSidecar: Buffer.alloc(20, 5),
+  };
+
+  it("carries the streaming sidecar and explicit isHd=false", () => {
+    const decoded = decodeConsumerApplication(encodeVideoMessage(videoMedia));
+    const transport = decodeVideoTransport(decoded.payload.content.videoMessage.video.payload);
+    expect(transport.ancillary.sidecar).toEqual(Buffer.alloc(20, 5));
+    expect(transport.ancillary.isHd).toBe(false);
+  });
+
+  it("points the DownloadableThumbnail at a separately uploaded thumbnail", () => {
+    const withThumb: MediaFields = {
+      ...videoMedia,
+      thumbnailFileSHA256: Buffer.alloc(32, 11),
+      thumbnailFileEncSHA256: Buffer.alloc(32, 12),
+      thumbnailDirectPath: "/mms/thumb-path",
+      thumbnailMediaKey: Buffer.alloc(32, 13),
+      thumbnailObjectId: "thumb-obj",
+      thumbnailMediaKeyTimestamp: 1710000999,
+      thumbnailWidth: 320,
+      thumbnailHeight: 180,
+    };
+    const decoded = decodeConsumerApplication(encodeVideoMessage(withThumb));
+    const transport = decodeVideoTransport(decoded.payload.content.videoMessage.video.payload);
+    const thumb = transport.integral.transport.ancillary.thumbnail;
+    expect(thumb.thumbnailWidth).toBe(320);
+    expect(thumb.thumbnailHeight).toBe(180);
+    const dt = thumb.downloadableThumbnail;
+    expect(dt.fileSHA256).toEqual(Buffer.alloc(32, 11));
+    expect(dt.fileEncSHA256).toEqual(Buffer.alloc(32, 12));
+    expect(dt.directPath).toBe("/mms/thumb-path");
+    expect(dt.mediaKey).toEqual(Buffer.alloc(32, 13));
+    expect(dt.mediaKeyTimestamp).toBe(1710000999);
+    expect(dt.objectID).toBe("thumb-obj");
   });
 });

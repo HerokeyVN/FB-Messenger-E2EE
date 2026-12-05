@@ -49,6 +49,13 @@ export interface SendMediaInput {
    * documents and non-E2EE threads.
    */
   viewOnce?: boolean;
+  /**
+   * Optional JPEG thumbnail for E2EE video sends. When provided, it is
+   * uploaded as its own media and the video's DownloadableThumbnail points
+   * at it, like native clients; mobile clients may refuse to render
+   * videos that carry no thumbnail descriptor.
+   */
+  thumbnail?: Buffer;
 }
 
 /** A single attachment item inside a multi-attachment message. */

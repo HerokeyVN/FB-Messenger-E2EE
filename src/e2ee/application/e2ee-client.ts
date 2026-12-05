@@ -15,7 +15,7 @@
 import type { DeviceStore } from "../store/device-store.ts";
 import type { MediaTypeKey } from "../media/media-crypto.ts";
 import { encryptMedia, decryptMedia, expandMediaKey } from "../media/media-crypto.ts";
-import { jpegScanLengths, computeScansSidecar } from "../media/image-scans.ts";
+import { jpegScanLengths, computeScansSidecar, computeStreamingSidecar } from "../media/image-scans.ts";
 import { isPng } from "../media/png-decode.ts";
 import { transcodePngToJpeg } from "../media/png-to-jpeg.ts";
 import {
@@ -402,6 +402,14 @@ export class E2EEClient {
       }
     }
 
+    // Native clients attach a streaming sidecar to every video transport;
+    // receivers use it to progressively render the video while downloading.
+    let streamingSidecar: Buffer | undefined;
+    if (type === "video") {
+      const { iv, macKey } = expandMediaKey(encrypted.mediaKey, "video");
+      streamingSidecar = computeStreamingSidecar(encrypted.dataToUpload, iv, macKey);
+    }
+
     return {
       mediaKey: encrypted.mediaKey,
       fileSHA256: encrypted.fileSHA256,
@@ -421,6 +429,7 @@ export class E2EEClient {
         mediaKeyTimestamp,
         ...(probed ? { width: probed.width, height: probed.height } : {}),
         ...(scanFields ?? {}),
+        ...(streamingSidecar ? { streamingSidecar } : {}),
       },
     };
   }

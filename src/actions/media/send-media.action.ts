@@ -47,21 +47,42 @@ async function sendE2EEMediaDM(
   const uploadConfig = await ctx.getMediaUploadConfig();
   const defaultMime = mediaType === "image" ? "image/png" : mediaType === "video" ? "video/mp4" : mediaType === "audio" ? "audio/ogg" : "application/octet-stream";
   
+  const refreshUploadConfig = async () => {
+    logger.info("sendMediaAction", `Media upload 401, refreshing media_conn config...`);
+    return ctx.refreshMediaUploadConfig();
+  };
   const media = await e2eeClient.encryptAndUploadMedia(
     uploadConfig,
     input.data,
     mediaType,
     input.mimeType || defaultMime,
-    async () => {
-      logger.info("sendMediaAction", `Media upload 401, refreshing media_conn config...`);
-      return ctx.refreshMediaUploadConfig();
-    },
+    refreshUploadConfig,
   );
 
   // Caller-provided dimensions win over the upload-time probe.
   const mediaFields = { ...media.mediaFields } as Record<string, unknown>;
   if (input.width !== undefined) mediaFields.width = input.width;
   if (input.height !== undefined) mediaFields.height = input.height;
+  // A caller-provided video thumbnail is uploaded as its own image media;
+  // the video's DownloadableThumbnail then points at the thumbnail upload
+  // instead of the video file itself, like native clients.
+  if (mediaType === "video" && input.thumbnail) {
+    const thumb = await e2eeClient.encryptAndUploadMedia(
+      uploadConfig,
+      input.thumbnail,
+      "image",
+      "image/jpeg",
+      refreshUploadConfig,
+    );
+    mediaFields.thumbnailFileSHA256 = thumb.fileSHA256;
+    mediaFields.thumbnailFileEncSHA256 = thumb.fileEncSHA256;
+    mediaFields.thumbnailDirectPath = thumb.directPath;
+    mediaFields.thumbnailMediaKey = thumb.mediaKey;
+    mediaFields.thumbnailObjectId = thumb.objectId;
+    mediaFields.thumbnailMediaKeyTimestamp = thumb.mediaFields.mediaKeyTimestamp;
+    if (thumb.mediaFields.width !== undefined) mediaFields.thumbnailWidth = thumb.mediaFields.width;
+    if (thumb.mediaFields.height !== undefined) mediaFields.thumbnailHeight = thumb.mediaFields.height;
+  }
   const replyTo = input.replyToMessageId
     ? {
         messageId: input.replyToMessageId,

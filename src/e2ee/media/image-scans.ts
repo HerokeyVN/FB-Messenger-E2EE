@@ -79,6 +79,36 @@ export function jpegScanLengths(data: Buffer): number[] | undefined {
   return lengths;
 }
 
+/** Chunk size of the video streaming sidecar: 64 KiB of the upload blob. */
+export const STREAMING_CHUNK_SIZE = 65536;
+
+/**
+ * Compute the streaming sidecar for a video upload blob: the same
+ * sliding-window HMAC construction as the scans sidecar, but over fixed
+ * 64 KiB chunks of the blob (ciphertext + trailing MAC, exactly as
+ * uploaded). Native clients attach it to every video transport
+ * (VideoTransport.Ancillary field 6); receivers use it to progressively
+ * render the video while it downloads.
+ */
+export function computeStreamingSidecar(
+  dataToUpload: Buffer,
+  iv: Buffer,
+  macKey: Buffer,
+): Buffer {
+  const parts: Buffer[] = [];
+  let start = 0;
+  while (start < dataToUpload.length) {
+    const end = Math.min(start + STREAMING_CHUNK_SIZE, dataToUpload.length);
+    const prefix = start === 0 ? iv : dataToUpload.subarray(start - 16, start);
+    const h = createHmac("sha256", macKey);
+    h.update(prefix);
+    h.update(dataToUpload.subarray(start, end));
+    parts.push(h.digest().subarray(0, 10));
+    start = end;
+  }
+  return Buffer.concat(parts);
+}
+
 /**
  * Compute the scans sidecar for an image upload blob.
  * `dataToUpload` is ciphertext + trailing MAC, exactly as uploaded.

@@ -150,17 +150,21 @@ function optionalDimension(value: number | undefined): number | undefined {
  * without a renderable attachment, so it silently drops the photo.
  */
 function encodeDownloadableThumbnailMetadata(m: MediaFields): Buffer | undefined {
-  const width = optionalDimension(m.width);
-  const height = optionalDimension(m.height);
+  const width = optionalDimension(m.thumbnailWidth ?? m.width);
+  const height = optionalDimension(m.thumbnailHeight ?? m.height);
   if (width === undefined && height === undefined) return undefined;
 
+  // A separately uploaded thumbnail (video) carries its own media
+  // descriptor; otherwise the thumbnail mirrors the main file (images).
+  const hasOwnThumbnail = !!m.thumbnailDirectPath;
   let downloadable = new ProtoWriter()
-    .bytes(1, m.fileSHA256)
-    .bytes(2, m.fileEncSHA256)
-    .string(3, m.directPath)
-    .bytes(4, m.mediaKey)
-    .uint64_varint(5, mediaKeyTimestampSeconds(m));
-  if (m.objectId) downloadable = downloadable.string(6, m.objectId);
+    .bytes(1, hasOwnThumbnail ? m.thumbnailFileSHA256! : m.fileSHA256)
+    .bytes(2, hasOwnThumbnail ? m.thumbnailFileEncSHA256! : m.fileEncSHA256)
+    .string(3, hasOwnThumbnail ? m.thumbnailDirectPath! : m.directPath)
+    .bytes(4, hasOwnThumbnail ? m.thumbnailMediaKey! : m.mediaKey)
+    .uint64_varint(5, hasOwnThumbnail && m.thumbnailMediaKeyTimestamp !== undefined ? BigInt(Math.max(0, Math.trunc(m.thumbnailMediaKeyTimestamp))) : mediaKeyTimestampSeconds(m));
+  const objectId = hasOwnThumbnail ? m.thumbnailObjectId : m.objectId;
+  if (objectId) downloadable = downloadable.string(6, objectId);
 
   let thumbnail = new ProtoWriter().bytes(2, downloadable.build());
   if (width !== undefined) thumbnail = thumbnail.varint(3, width);
@@ -278,6 +282,9 @@ function encodeVideoTransportPayload(m: MediaFields): Buffer {
   ancillary = ancillary.bool(3, false);
   if (height !== undefined) ancillary = ancillary.varint(4, height);
   if (width !== undefined) ancillary = ancillary.varint(5, width);
+  if (m.streamingSidecar && m.streamingSidecar.length > 0) ancillary = ancillary.bytes(6, m.streamingSidecar);
+  // Native Messenger sends isHd explicitly as false for normal videos.
+  ancillary = ancillary.bool(9, false);
 
   return new ProtoWriter()
     .bytes(1, encodeMediaTransportIntegral(transport))

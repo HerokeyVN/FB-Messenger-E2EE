@@ -1,4 +1,5 @@
-import { jpegScanLengths, computeScansSidecar } from "../../../src/e2ee/media/image-scans.ts";
+import { createHmac } from "node:crypto";
+import { jpegScanLengths, computeScansSidecar, computeStreamingSidecar } from "../../../src/e2ee/media/image-scans.ts";
 import { expandMediaKey } from "../../../src/e2ee/media/media-crypto.ts";
 import { encodeImageMessage } from "../../../src/e2ee/message/builders/consumer-application.ts";
 import { decodeConsumerApplication, decodeImageTransport } from "../../../src/e2ee/message/codecs/protobuf-codecs.ts";
@@ -86,5 +87,33 @@ describe("encodeImageMessage with scan fields", () => {
     expect(consumer.payload.content.imageMessage.caption).toBeDefined();
     const withCaption = decodeConsumerApplication(encodeImageMessage({ ...baseFields, caption: "hi" }));
     expect(withCaption.payload.content.imageMessage.caption.text).toBe("hi");
+  });
+});
+
+describe("computeStreamingSidecar", () => {
+  it("emits 10 bytes per 64 KiB chunk", () => {
+    const mediaKey = Buffer.alloc(32, 9);
+    const { iv, macKey } = expandMediaKey(mediaKey, "video");
+    expect(computeStreamingSidecar(Buffer.alloc(100, 1), iv, macKey).length).toBe(10);
+    expect(computeStreamingSidecar(Buffer.alloc(65536, 1), iv, macKey).length).toBe(10);
+    expect(computeStreamingSidecar(Buffer.alloc(65537, 1), iv, macKey).length).toBe(20);
+    expect(computeStreamingSidecar(Buffer.alloc(200000, 1), iv, macKey).length).toBe(40);
+  });
+
+  it("chains HMAC over the sliding window", () => {
+    const mediaKey = Buffer.from(Array.from({ length: 32 }, (_, i) => 255 - i));
+    const { iv, macKey } = expandMediaKey(mediaKey, "video");
+    const blob = Buffer.from(Array.from({ length: 70000 }, (_, i) => (i * 13 + 5) % 256));
+    const sidecar = computeStreamingSidecar(blob, iv, macKey);
+
+    const h1 = createHmac("sha256", macKey);
+    h1.update(iv);
+    h1.update(blob.subarray(0, 65536));
+    expect(sidecar.subarray(0, 10)).toEqual(h1.digest().subarray(0, 10));
+
+    const h2 = createHmac("sha256", macKey);
+    h2.update(blob.subarray(65536 - 16, 65536));
+    h2.update(blob.subarray(65536));
+    expect(sidecar.subarray(10, 20)).toEqual(h2.digest().subarray(0, 10));
   });
 });

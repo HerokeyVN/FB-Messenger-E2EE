@@ -192,6 +192,21 @@ export interface MediaFields {
   /** JPEG scan segmentation + sidecar (ImageTransport.Ancillary fields 4/3). */
   scansSidecar?: Buffer;
   scanLengths?: number[];
+  /** Streaming sidecar over 64 KiB chunks (VideoTransport.Ancillary field 6). */
+  streamingSidecar?: Buffer;
+  /**
+   * Separately uploaded JPEG thumbnail for video. When thumbnailDirectPath
+   * is set, the DownloadableThumbnail descriptor points at this media
+   * instead of the main file.
+   */
+  thumbnailFileSHA256?: Buffer;
+  thumbnailFileEncSHA256?: Buffer;
+  thumbnailDirectPath?: string;
+  thumbnailMediaKey?: Buffer;
+  thumbnailObjectId?: string;
+  thumbnailMediaKeyTimestamp?: number;
+  thumbnailWidth?: number;
+  thumbnailHeight?: number;
   seconds?: number;
   ptt?: boolean;
   fileName?: string;

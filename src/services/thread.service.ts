@@ -15,9 +15,11 @@ import type {
   ForwardAttachmentInput,
   GetThreadHistoryInput,
   GetThreadListInput,
+  LeaveGroupInput,
   RemoveGroupMemberInput,
   ThreadDetails,
 } from "../models/thread.ts";
+import type { BlockUserInput } from "../models/messaging.ts";
 import type { MediaService } from "./media.service.ts";
 
 
@@ -140,6 +142,29 @@ export class ThreadService {
     await Promise.resolve(
       api.changeAdminStatus(input.threadId, input.userId, input.isAdmin),
     );
+  }
+
+  public async leaveGroup(
+    api: FCAApi,
+    input: LeaveGroupInput,
+  ): Promise<void> {
+    if (!api.leaveGroup) {
+      throw new Error("leaveGroup not available in fca-unofficial");
+    }
+    await Promise.resolve(api.leaveGroup(input.threadId));
+  }
+
+  // Block / unblock
+
+  public async changeBlockedStatus(
+    api: FCAApi,
+    input: BlockUserInput,
+    block: boolean,
+  ): Promise<void> {
+    if (!api.changeBlockedStatus) {
+      throw new Error("changeBlockedStatus not available in fca-unofficial");
+    }
+    await Promise.resolve(api.changeBlockedStatus(input.userId, block));
   }
 
   // Friends list

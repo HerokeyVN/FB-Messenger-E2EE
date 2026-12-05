@@ -10,3 +10,4 @@ export * from "./create-poll.action.ts";
 export * from "./add-member.action.ts";
 export * from "./remove-member.action.ts";
 export * from "./change-admin-status.action.ts";
+export * from "./leave-group.action.ts";

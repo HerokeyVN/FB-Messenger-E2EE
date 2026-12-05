@@ -37,11 +37,14 @@ import {
   addGroupMemberAction,
   removeGroupMemberAction,
   changeAdminStatusAction,
+  leaveGroupAction,
 } from "../actions/thread/index.ts";
 import {
   searchUsersAction,
   getUserInfoAction,
   getFriendsListAction,
+  blockUserAction,
+  unblockUserAction,
 } from "../actions/user/index.ts";
 import {
   sendImageAction,
@@ -64,6 +67,7 @@ import type {
   E2EEEditMessageInput,
   SendLocationInput,
   GetUserInfoInput,
+  BlockUserInput,
   MarkReadInput,
   MuteThreadInput,
   RenameThreadInput,
@@ -88,6 +92,7 @@ import { ICDCService } from "../services/icdc.service.ts";
 import type {
   AddGroupMemberInput,
   ChangeAdminStatusInput,
+  LeaveGroupInput,
   CreatePollInput,
   EditMessageInput,
   ForwardAttachmentInput,
@@ -720,6 +725,9 @@ export class ClientController {
   public async addGroupMember(input: AddGroupMemberInput) { return addGroupMemberAction(this.getActionContext(), input); }
   public async removeGroupMember(input: RemoveGroupMemberInput) { return removeGroupMemberAction(this.getActionContext(), input); }
   public async changeAdminStatus(input: ChangeAdminStatusInput) { return changeAdminStatusAction(this.getActionContext(), input); }
+  public async leaveGroup(input: LeaveGroupInput) { return leaveGroupAction(this.getActionContext(), input); }
+  public async blockUser(input: BlockUserInput) { return blockUserAction(this.getActionContext(), input); }
+  public async unblockUser(input: BlockUserInput) { return unblockUserAction(this.getActionContext(), input); }
   public async getFriendsList() { return getFriendsListAction(this.getActionContext()); }
 
   private requireApi(): FCAApi {

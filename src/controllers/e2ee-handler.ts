@@ -447,6 +447,28 @@ export class E2EEHandler {
   }
 
 
+  public async leaveGroup(groupJid: string): Promise<void> {
+    const id = `lg-${now()}`;
+    const iq = encodeIQ({ id, to: "g.us", type: "set", xmlns: "w:g2" }, [
+      encodeNode("leave", {}, [
+        encodeNode("group", { id: groupJid }, undefined),
+      ]),
+    ]);
+
+    logger.debug("E2EEHandler", `Sending group leave IQ (id=${id}, group=${groupJid})`);
+
+    await new Promise<void>((resolve, reject) => {
+      this.pendingIQs.set(id, { resolve: () => resolve(), reject });
+      this.getSocket()?.sendFrame(iq).catch(reject);
+      setTimeout(() => {
+        if (this.pendingIQs.has(id)) {
+          this.pendingIQs.delete(id);
+          reject(new Error("group leave timeout (10s)"));
+        }
+      }, 10000);
+    });
+  }
+
   public async getMediaUploadConfig(): Promise<MediaUploadConfig> {
     const id = `mc-${now()}`;
     const iq = encodeIQ({ id, to: "s.whatsapp.net", type: "set", xmlns: "w:m" }, [

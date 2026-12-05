@@ -198,6 +198,19 @@ declare module "fca-unofficial" {
       callback?: unknown,
     ): Promise<void> | void;
 
+    /** Block or unblock a user's messages */
+    changeBlockedStatus?(
+      userID: string,
+      block: boolean,
+      callback?: unknown,
+    ): Promise<void> | void;
+
+    /** Leave a group thread (removes the current user from it) */
+    leaveGroup?(
+      threadID: string,
+      callback?: unknown,
+    ): Promise<void> | void;
+
     /** Get the logged-in user's friends list */
     getFriendsList?(
       callback?: (err: unknown, friends?: Record<string, FriendInfo>) => void,

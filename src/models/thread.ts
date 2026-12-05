@@ -50,6 +50,10 @@ export interface ChangeAdminStatusInput {
   isAdmin: boolean;
 }
 
+export interface LeaveGroupInput {
+  threadId: string;
+}
+
 export interface ThreadDetails extends Omit<Thread, "snippet"> {
   unreadCount: number;
   messageCount: number;

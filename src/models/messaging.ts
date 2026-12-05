@@ -191,6 +191,10 @@ export interface SearchUsersInput {
   query: string;
 }
 
+export interface BlockUserInput {
+  userId: string;
+}
+
 export interface GetUserInfoInput {
   userId: string;
 }

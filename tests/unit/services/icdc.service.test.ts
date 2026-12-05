@@ -45,55 +45,38 @@ describe("ICDCService.register", () => {
     }
   });
 
-  it("proceeds to fb_register_v2 when fb_icdc_fetch returns 404 (no record yet)", async () => {
-    fetchMock
-      .mockResolvedValueOnce(httpError(404, "404 Not Found"))
-      .mockResolvedValueOnce(httpOk({ status: 200, wa_device_id: 4242 }));
+  it("registers with a single fb_register_v2 call and no identity-list fetch", async () => {
+    fetchMock.mockResolvedValueOnce(httpOk({ status: 200, wa_device_id: 4242 }));
 
     await expect(service.register("fbid-1", "cat", "app-1", store)).resolves.toBe(4242);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [fetchUrl] = fetchMock.mock.calls[0] as unknown as [string];
-    const [registerUrl, registerInit] = fetchMock.mock.calls[1] as unknown as [string, { body: string }];
-    expect(fetchUrl).toContain("fb_icdc_fetch");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [registerUrl, registerInit] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
     expect(registerUrl).toContain("fb_register_v2");
-    // Empty record: own identity becomes the only entry, seq goes 0 -> 1
-    expect(String(registerInit.body)).toContain("icdc_seq=1");
+    const body = String(registerInit.body);
+    expect(body).toContain("e_ident=");
+    expect(body).toContain("e_regid=");
+    expect(body).toContain("e_skey_val=");
+    expect(body).not.toContain("icdc_list");
+    expect(body).not.toContain("icdc_seq");
+    expect(body).not.toContain("ihash");
   });
 
-  it("still throws when fb_icdc_fetch returns 500", async () => {
-    fetchMock.mockResolvedValueOnce(httpError(500, "server boom"));
+  it("throws when fb_register_v2 returns a non-200 inner status", async () => {
+    fetchMock.mockResolvedValueOnce(httpOk({ status: 403, wa_device_id: 0 }));
 
     await expect(service.register("fbid-1", "cat", "app-1", store)).rejects.toThrow(
-      "HTTP error 500: server boom",
+      "ICDC register failed with status 403",
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps existing behavior when fetch returns 200 with a record", async () => {
-    const otherIdentity = Buffer.alloc(33, 7).toString("base64");
-    fetchMock
-      .mockResolvedValueOnce(
-        httpOk({ device_identities: [otherIdentity], icdc_seq: 5, status: 200 }),
-      )
-      .mockResolvedValueOnce(httpOk({ status: 200, wa_device_id: 777 }));
-
-    await expect(service.register("fbid-1", "cat", "app-1", store)).resolves.toBe(777);
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [, registerInit] = fetchMock.mock.calls[1] as unknown as [string, { body: string }];
-    // Existing record at seq 5, own identity appended: next seq is 6
-    expect(String(registerInit.body)).toContain("icdc_seq=6");
-  });
-
-  it("still throws when fb_register_v2 itself fails", async () => {
-    fetchMock
-      .mockResolvedValueOnce(httpError(404, "404 Not Found"))
-      .mockResolvedValueOnce(httpError(500, "register boom"));
+  it("throws HttpStatusError when the register HTTP call itself fails", async () => {
+    fetchMock.mockResolvedValueOnce(httpError(500, "register boom"));
 
     await expect(service.register("fbid-1", "cat", "app-1", store)).rejects.toThrow(
       "HTTP error 500: register boom",
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

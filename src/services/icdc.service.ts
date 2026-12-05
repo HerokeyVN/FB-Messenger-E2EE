@@ -1,14 +1,5 @@
-import { createHash } from "node:crypto";
-import { PrivateKey } from "@signalapp/libsignal-client";
-import { encodeICDCIdentityList, encodeSignedICDCIdentityList } from "../e2ee/facebook/icdc-payload.ts";
 import type { DeviceStore } from "../e2ee/store/device-store.ts";
 import { logger } from "../utils/logger.ts";
-
-export interface ICDCFetchResponse {
-  device_identities: string[];
-  icdc_seq: number;
-  status: number;
-}
 
 export interface ICDCRegisterResponse {
   icdc_success?: boolean;
@@ -53,55 +44,8 @@ export class ICDCService {
   ): Promise<number> {
     logger.debug("ICDCService", "Starting ICDC registration...");
 
-    // Fetch current ICDC state
-    const fetchResp = await this.fetchICDC(fbid, deviceStore.facebookUUID, appId, fbCat);
-    // Status 404 here means the device has no ICDC record yet (see
-    // fetchICDC); registration then proceeds with an empty identity list.
-    if (fetchResp.status !== 200 && fetchResp.status !== 404) {
-      throw new Error(`ICDC fetch failed with status ${fetchResp.status}`);
-    }
-
-    const deviceIdentities = fetchResp.device_identities.map((id) =>
-      Buffer.from(id, "base64")
-    );
-
-    // Check if our own identity is already there
-    const ownIdentityPub = deviceStore.getIdentityPublicKey();
-    let ownIdentityIndex = deviceIdentities.findIndex((id) =>
-      Buffer.compare(id, ownIdentityPub) === 0
-    );
-
-    let nextSeq = fetchResp.icdc_seq;
-    if (ownIdentityIndex === -1) {
-      logger.debug("ICDCService", "Own identity not found in list, adding...");
-      ownIdentityIndex = deviceIdentities.length;
-      deviceIdentities.push(Buffer.from(ownIdentityPub));
-      nextSeq++;
-    } else {
-      logger.debug("ICDCService", `Own identity found at index ${ownIdentityIndex}`);
-    }
-
-    const icdcTs = Math.floor(Date.now() / 1000);
-
-    // Build and sign ICDC Identity List
-    const unsignedList = encodeICDCIdentityList({
-      seq: nextSeq,
-      timestamp: icdcTs,
-      devices: deviceIdentities,
-      signingDeviceIndex: ownIdentityIndex,
-    });
-
-    const privKey = PrivateKey.deserialize(Buffer.from(deviceStore.getIdentityPrivateKey()));
-    const signature = Buffer.from(privKey.sign(unsignedList));
-
-    const signedList = encodeSignedICDCIdentityList({
-      details: unsignedList,
-      signature: signature,
-    });
-
-    // Register
-    const identitiesHash = this.calculateIdentitiesHash(deviceIdentities);
-
+    // The register endpoint accepts the device key material on its own:
+    // no identity-list fetch and no signed identity list are required.
     const form = new URLSearchParams();
     form.set("fbid", fbid);
     form.set("fb_cat", fbCat);
@@ -114,7 +58,7 @@ export class ICDCService {
     form.set("e_regid", regIdBuf.toString("base64"));
 
     form.set("e_keytype", Buffer.from([0x05]).toString("base64")); // DJB_TYPE
-    form.set("e_ident", ownIdentityPub.toString("base64"));
+    form.set("e_ident", deviceStore.getIdentityPublicKey().toString("base64"));
 
     // Signed Prekey ID: big-endian uint24 (last 3 bytes of uint32)
     const skeyIdBuf = Buffer.alloc(4);
@@ -123,11 +67,6 @@ export class ICDCService {
 
     form.set("e_skey_val", deviceStore.getSignedPreKeyPublicKey().toString("base64"));
     form.set("e_skey_sig", deviceStore.signedPreKeySig.toString("base64"));
-
-    form.set("icdc_list", signedList.toString("base64"));
-    form.set("icdc_ts", icdcTs.toString());
-    form.set("icdc_seq", nextSeq.toString());
-    form.set("ihash", identitiesHash.toString("base64"));
 
     const registerResp = await this.post<ICDCRegisterResponse>(
       "fb_register_v2",
@@ -140,27 +79,6 @@ export class ICDCService {
 
     logger.info("ICDCService", `ICDC registration successful. WA Device ID: ${registerResp.wa_device_id}`);
     return registerResp.wa_device_id;
-  }
-
-  private async fetchICDC(fbid: string, facebookUUID: string, appId: string, fbCat: string): Promise<ICDCFetchResponse> {
-    const form = new URLSearchParams();
-    form.set("fbid", fbid);
-    form.set("device_id", facebookUUID);
-    form.set("app_id", appId);
-    form.set("fb_cat", fbCat);
-
-    try {
-      return await this.post<ICDCFetchResponse>("fb_icdc_fetch", form);
-    } catch (err) {
-      if (err instanceof HttpStatusError && err.status === 404) {
-        // A device that was never registered has no ICDC record yet; the
-        // server answers 404 instead of an empty list. Treat it as an
-        // empty record so registration can proceed to fb_register_v2.
-        logger.debug("ICDCService", "No ICDC record found (404), treating as empty record");
-        return { device_identities: [], icdc_seq: 0, status: 404 };
-      }
-      throw err;
-    }
   }
 
   private async post<T>(endpoint: string, body: URLSearchParams): Promise<T> {
@@ -187,14 +105,5 @@ export class ICDCService {
     }
 
     return response.json() as Promise<T>;
-  }
-
-  private calculateIdentitiesHash(identities: Buffer[]): Buffer {
-    const sorted = [...identities].sort(Buffer.compare);
-    const hash = createHash("sha256");
-    for (const identity of sorted) {
-      hash.update(identity);
-    }
-    return hash.digest().subarray(0, 10);
   }
 }

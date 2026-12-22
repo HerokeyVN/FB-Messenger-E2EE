@@ -23,6 +23,43 @@ export function encodeChatState(fromJid: string, toJid: string, state: "composin
   ]));
 }
 
+export interface CallEventNotificationInput {
+  fromJid: string;
+  toJid: string;
+  callType: string;
+  eventType: string;
+  actorJid: string;
+  jid: string;
+  parentId?: string;
+  serverInfoData?: string;
+}
+
+export function encodeCallEventNotification(
+  input: CallEventNotificationInput
+): Buffer {
+  const attrs: Record<string, string> = {
+    call_type: input.callType,
+    duration: "0",
+    event_actor_id: input.actorJid,
+    event_time: String(Date.now()),
+    event_type: input.eventType,
+    jid: input.jid,
+  };
+
+  if (input.parentId) attrs.parent_id = input.parentId;
+  if (input.serverInfoData) attrs.server_info_data = input.serverInfoData;
+
+  const id = String(Date.now() * 1000 + Math.floor(Math.random() * 1000));
+
+  return marshal(
+    encodeNode(
+      "notification",
+      { from: input.fromJid, to: input.toJid, type: "fb:call", id },
+      [encodeNode("call_event", attrs)]
+    )
+  );
+}
+
 export function encodePrimingNode(sessionId: string): Buffer {
   const unifiedSession = encodeNode("unified_session", { id: sessionId });
   const offlineNode = encodeNode("offline", {});

@@ -396,6 +396,7 @@ export class E2EEHandler {
       data: {
         ...callEvent,
         actorId: this.parseMessengerJid(callEvent.actorJid).user,
+        notificationId: node.attrs.id,
       },
     });
   }

@@ -39,6 +39,8 @@ import {
   changeAdminStatusAction,
   leaveGroupAction,
 } from "../actions/thread/index.ts";
+import { declineCallAction } from "../actions/messaging/decline-call.action.ts";
+import type { DeclineCallInput } from "../models/call.ts";
 import {
   searchUsersAction,
   getUserInfoAction,
@@ -726,6 +728,7 @@ export class ClientController {
   public async removeGroupMember(input: RemoveGroupMemberInput) { return removeGroupMemberAction(this.getActionContext(), input); }
   public async changeAdminStatus(input: ChangeAdminStatusInput) { return changeAdminStatusAction(this.getActionContext(), input); }
   public async leaveGroup(input: LeaveGroupInput) { return leaveGroupAction(this.getActionContext(), input); }
+  public async declineCall(input: DeclineCallInput) { return declineCallAction(this.getActionContext(), input); }
   public async blockUser(input: BlockUserInput) { return blockUserAction(this.getActionContext(), input); }
   public async unblockUser(input: BlockUserInput) { return unblockUserAction(this.getActionContext(), input); }
   public async getFriendsList() { return getFriendsListAction(this.getActionContext()); }

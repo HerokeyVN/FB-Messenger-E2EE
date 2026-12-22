@@ -259,6 +259,7 @@ export class EventMapper {
           timestampMs: num(d.timestampMs) || now(),
           durationSec: num(d.durationSec),
           ...(d.parentId ? { parentId: str(d.parentId) } : {}),
+          ...(d.notificationId ? { notificationId: str(d.notificationId) } : {}),
           ...(d.serverInfoData ? { serverInfoData: str(d.serverInfoData) } : {}),
         },
       });

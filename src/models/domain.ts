@@ -340,6 +340,8 @@ export type MessengerEvent =
       durationSec: number;
       /** Id of the started event this event closes, when provided. */
       parentId?: string;
+      /** Id of the notification carrying this event. */
+      notificationId?: string;
       /** Opaque room-join blob for the call, when provided. */
       serverInfoData?: string;
     };

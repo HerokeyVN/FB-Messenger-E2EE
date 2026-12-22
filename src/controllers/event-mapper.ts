@@ -246,6 +246,25 @@ export class EventMapper {
       return;
     }
 
+    if (type === "e2ee_call" || type === "e2eeCall") {
+      const d = rawEvent.data as Record<string, unknown> | undefined ?? rawEvent;
+      this.emit({
+        type: "e2ee_call",
+        data: {
+          callType: str(d.callType),
+          eventType: str(d.eventType),
+          actorJid: str(d.actorJid),
+          actorId: str(d.actorId),
+          jid: str(d.jid),
+          timestampMs: num(d.timestampMs) || now(),
+          durationSec: num(d.durationSec),
+          ...(d.parentId ? { parentId: str(d.parentId) } : {}),
+          ...(d.serverInfoData ? { serverInfoData: str(d.serverInfoData) } : {}),
+        },
+      });
+      return;
+    }
+
     // Raw fallback
     this.emit({ type: "raw", data: rawEvent });
   }

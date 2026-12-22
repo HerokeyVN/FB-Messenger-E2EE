@@ -325,6 +325,26 @@ export type MessengerEvent =
     };
   }
   | {
+    type: "e2ee_call";
+    data: {
+      /** "voice", "video", or whatever the server sends. */
+      callType: string;
+      /** "started" when ringing begins, "missed" when it ends unanswered. */
+      eventType: string;
+      actorJid: string;
+      actorId: string;
+      /** JID of the call peer or thread the event belongs to. */
+      jid: string;
+      timestampMs: number;
+      /** Ring or call duration in seconds; 0 on the started event. */
+      durationSec: number;
+      /** Id of the started event this event closes, when provided. */
+      parentId?: string;
+      /** Opaque room-join blob for the call, when provided. */
+      serverInfoData?: string;
+    };
+  }
+  | {
     type: "disconnected";
     data: { isE2EE?: boolean };
   }

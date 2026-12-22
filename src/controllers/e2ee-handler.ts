@@ -19,6 +19,7 @@ import {
 } from "../e2ee/signal/prekey-manager.ts";
 import { str, num, now } from "../utils/fca-utils.ts";
 import { extractChatDeletes } from "../e2ee/message/metadata-sync.ts";
+import { extractCallEvent } from "../e2ee/message/call-event.ts";
 import type { DeviceStore } from "../e2ee/store/device-store.ts";
 import type { FacebookE2EESocket } from "../e2ee/transport/noise/noise-socket.ts";
 import type { E2EEClient } from "../e2ee/application/e2ee-client.ts";
@@ -28,6 +29,31 @@ import type { MediaUploadConfig } from "../models/media.ts";
 import { logger } from "../utils/logger.ts";
 
 type RetryReceiptHandler = (node: Node) => void | Promise<void>;
+
+function summarizeNodeContent(content: unknown): string {
+  const summarize = (value: unknown): unknown => {
+    if (value instanceof Uint8Array) {
+      const head = Buffer.from(value.subarray(0, 16)).toString("hex");
+      return `<bytes len=${value.length} head=${head}>`;
+    }
+
+    if (Array.isArray(value)) {
+      return value.map(summarize);
+    }
+
+    if (value && typeof value === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(value)) {
+        out[key] = summarize(entry);
+      }
+      return out;
+    }
+
+    return value;
+  };
+
+  return JSON.stringify(summarize(content), null, 2);
+}
 
 export class E2EEHandler {
   private readonly pendingIQs = new Map<string, { resolve: (val: any) => void; reject: (err: any) => void }>();
@@ -342,9 +368,36 @@ export class E2EEHandler {
     const notifType = node.attrs.type;
     if (notifType === "encrypt") {
       await this.handleEncryptNotification(node);
+    } else if (notifType === "fb:call") {
+      this.handleCallNotification(node);
     } else {
-      logger.debug("E2EEHandler", `Unhandled notification type ${notifType || "<none>"}`);
+      logger.debug(
+        "E2EEHandler",
+        `Unhandled notification type ${notifType || "<none>"} from ${node.attrs.from || "<none>"}`,
+        summarizeNodeContent(node.content)
+      );
     }
+  }
+
+  private handleCallNotification(node: Node): void {
+    const callEvent = extractCallEvent(node.content);
+
+    if (!callEvent) {
+      logger.debug(
+        "E2EEHandler",
+        "fb:call notification without a call_event child",
+        summarizeNodeContent(node.content)
+      );
+      return;
+    }
+
+    this.eventMapper.emitMappedEvent({
+      type: "e2ee_call",
+      data: {
+        ...callEvent,
+        actorId: this.parseMessengerJid(callEvent.actorJid).user,
+      },
+    });
   }
 
   private async handleEncryptNotification(node: Node): Promise<void> {

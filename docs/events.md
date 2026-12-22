@@ -86,6 +86,7 @@ Here is a list of events you can subscribe to:
 - `e2ee_reaction`
 - `e2ee_receipt`
 - `e2ee_chat_delete` (Fired when a chat is deleted on another device of the account; data carries the deleted threadId/chatJid)
+- `e2ee_call` (Fired for call events in E2EE threads: `eventType` is `started` when ringing begins and `missed` when it ends unanswered; data carries callType, actorJid/actorId, jid, timestampMs, durationSec, and the opaque serverInfoData room-join blob when provided)
 - `disconnected`
 - `reconnected`
 - `ready`

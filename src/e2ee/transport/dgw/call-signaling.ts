@@ -78,6 +78,8 @@ export interface BuildCallSignalInput {
   serverInfoData: string;
   selfId: string;
   deviceId: string;
+  statusCode?: number;
+  field8?: number;
   extraFields?: ThriftField[];
 }
 
@@ -88,8 +90,10 @@ export function buildCallSignal(input: BuildCallSignalInput): Buffer {
     { id: 3, type: ThriftType.BINARY, value: input.messageId },
     { id: 4, type: ThriftType.I16, value: 0 },
     { id: 5, type: ThriftType.BINARY, value: input.serverInfoData },
-    { id: 6, type: ThriftType.I32, value: 200 },
-    { id: 8, type: ThriftType.I64, value: 0 },
+    ...(input.statusCode === undefined
+      ? []
+      : [{ id: 6, type: ThriftType.I32, value: input.statusCode }]),
+    { id: 8, type: ThriftType.I64, value: input.field8 ?? 0 },
     { id: 9, type: ThriftType.BINARY, value: input.deviceId },
     { id: 13, type: ThriftType.I32, value: 15 },
     { id: 18, type: ThriftType.I32, value: 5 },
@@ -105,18 +109,54 @@ export function buildCallSignal(input: BuildCallSignalInput): Buffer {
   ]);
 }
 
+function randomMessageId(): string {
+  return String(Math.floor(Math.random() * 2_000_000_000));
+}
+
+// Declining in the web client sends three signals in order:
+// room state, leave, then ring-state with status 200.
+export function buildDeclineSignals(input: {
+  roomId: string;
+  serverInfoData: string;
+  selfId: string;
+  deviceId: string;
+}): Buffer[] {
+  const base = {
+    roomId: input.roomId,
+    serverInfoData: input.serverInfoData,
+    selfId: input.selfId,
+    deviceId: input.deviceId,
+  };
+
+  return [
+    buildCallSignal({
+      ...base,
+      type: CallSignalType.ROOM_STATE,
+      messageId: randomMessageId(),
+      statusCode: 200,
+      field8: 0,
+    }),
+    buildCallSignal({
+      ...base,
+      type: CallSignalType.LEAVE,
+      messageId: randomMessageId(),
+      field8: 1,
+    }),
+    buildCallSignal({
+      ...base,
+      type: CallSignalType.RING,
+      messageId: randomMessageId(),
+      statusCode: 200,
+      field8: 0,
+    }),
+  ];
+}
+
 export function buildDeclineSignal(input: {
   roomId: string;
   serverInfoData: string;
   selfId: string;
   deviceId: string;
 }): Buffer {
-  return buildCallSignal({
-    type: CallSignalType.LEAVE,
-    roomId: input.roomId,
-    messageId: String(Math.floor(Math.random() * 2_000_000_000)),
-    serverInfoData: input.serverInfoData,
-    selfId: input.selfId,
-    deviceId: input.deviceId,
-  });
+  return buildDeclineSignals(input)[1]!;
 }

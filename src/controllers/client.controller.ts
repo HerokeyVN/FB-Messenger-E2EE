@@ -497,6 +497,7 @@ export class ClientController {
       lightspeed: process.env.FB_DGW_URL_LIGHTSPEED,
       streamcontroller: process.env.FB_DGW_URL_STREAMCONTROLLER,
       realtime: process.env.FB_DGW_URL_REALTIME,
+      rpsignaling: process.env.FB_DGW_URL_RPSIGNALING,
     };
 
     if (!Object.values(endpoints).some(Boolean)) return;
@@ -544,7 +545,7 @@ export class ClientController {
   }
 
   private resolveDGWTargets(raw: string | undefined, fallback: DGWEndpointKind[], endpoints: Record<DGWEndpointKind, any>): DGWEndpointKind[] {
-    const allowed: DGWEndpointKind[] = ["lightspeed", "streamcontroller", "realtime"];
+    const allowed: DGWEndpointKind[] = ["lightspeed", "streamcontroller", "realtime", "rpsignaling"];
     const base = (raw ?? "").split(",").map(s => s.trim()).filter((s): s is DGWEndpointKind => allowed.includes(s as DGWEndpointKind));
     return (base.length > 0 ? base : fallback).filter(t => !!endpoints[t]);
   }

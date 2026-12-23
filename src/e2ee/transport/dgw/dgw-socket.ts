@@ -1,9 +1,39 @@
 import { EventEmitter } from "node:events";
 import WebSocket from "ws";
 
-export type DGWEndpointKind = "lightspeed" | "streamcontroller" | "realtime";
+export type DGWEndpointKind = "lightspeed" | "streamcontroller" | "realtime" | "rpsignaling";
 
 export type DGWEndpoints = Partial<Record<DGWEndpointKind, string>>;
+
+export interface DGWUrlOptions {
+  userId: string;
+  deviceId: string;
+  regionHint?: string;
+  loggingId?: string;
+}
+
+// DGW web auth rides on the web session cookie header, and the uuid
+// parameter must be the account id itself.
+export function buildDGWUrl(kind: DGWEndpointKind, opts: DGWUrlOptions): string {
+  const params = new URLSearchParams({
+    "x-dgw-appid": "2220391788200892",
+    "x-dgw-appversion": "0",
+    "x-dgw-authtype": "1:0",
+    "x-dgw-version": "5",
+    "x-dgw-uuid": opts.userId,
+    "x-dgw-tier": "prod",
+    "x-dgw-regionhint": opts.regionHint ?? "PRN",
+    "x-dgw-deviceid": opts.deviceId,
+  });
+
+  if (kind === "rpsignaling") {
+    params.set("x-dgw-app-stream-group", "group1");
+    params.set("x-dgw-app-useUnifiedStream", "true");
+    if (opts.loggingId) params.set("x-dgw-loggingid", opts.loggingId);
+  }
+
+  return `wss://gateway.facebook.com/ws/${kind}?${params}`;
+}
 
 export interface DGWConnectOptions {
   endpoints: DGWEndpoints;

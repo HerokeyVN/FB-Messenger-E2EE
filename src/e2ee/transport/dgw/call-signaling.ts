@@ -81,6 +81,7 @@ export interface BuildCallSignalInput {
   statusCode?: number;
   field8?: number;
   extraFields?: ThriftField[];
+  omitServerInfoData?: boolean;
 }
 
 export function buildCallSignal(input: BuildCallSignalInput): Buffer {
@@ -89,7 +90,15 @@ export function buildCallSignal(input: BuildCallSignalInput): Buffer {
     { id: 2, type: ThriftType.BINARY, value: input.roomId },
     { id: 3, type: ThriftType.BINARY, value: input.messageId },
     { id: 4, type: ThriftType.I16, value: 0 },
-    { id: 5, type: ThriftType.BINARY, value: input.serverInfoData },
+    ...(input.omitServerInfoData
+      ? []
+      : [
+          {
+            id: 5,
+            type: ThriftType.BINARY,
+            value: input.serverInfoData,
+          },
+        ]),
     ...(input.statusCode === undefined
       ? []
       : [{ id: 6, type: ThriftType.I32, value: input.statusCode }]),
@@ -159,4 +168,95 @@ export function buildDeclineSignal(input: {
   deviceId: string;
 }): Buffer {
   return buildDeclineSignals(input)[1]!;
+}
+
+export interface JoinRoomInput {
+  sdp: string;
+  selfId: string;
+  deviceId: string;
+  participantIds?: string[];
+  capabilities?: number[];
+}
+
+/**
+ * Builds a type 0 join-room signal: the signaling struct followed by
+ * an appended struct carrying the SDP offer, capability set,
+ * participant ids and the device map.
+ */
+export function buildJoinRoomSignal(input: JoinRoomInput): Buffer {
+  const signaling = buildCallSignal({
+    type: CallSignalType.JOIN,
+    roomId: "",
+    serverInfoData: "",
+    selfId: input.selfId,
+    deviceId: input.deviceId,
+    omitServerInfoData: true,
+    extraFields: [
+      {
+        id: 20,
+        type: ThriftType.STRUCT,
+        value: [
+          { id: 1, type: ThriftType.BINARY, value: input.selfId },
+        ],
+      },
+    ],
+  });
+
+  const innerJoin = encodeThriftStruct([
+    { id: 1, type: ThriftType.BINARY, value: input.sdp },
+    {
+      id: 2,
+      type: ThriftType.SET,
+      value: {
+        elemType: ThriftType.I32,
+        items: input.capabilities ?? [3, 6, 4, 11, 13, 7, 5, 8, 10],
+      },
+    },
+    {
+      id: 3,
+      type: ThriftType.SET,
+      value: {
+        elemType: ThriftType.BINARY,
+        items: input.participantIds ?? [input.selfId],
+      },
+    },
+    {
+      id: 4,
+      type: ThriftType.MAP,
+      value: {
+        keyType: ThriftType.BINARY,
+        valueType: ThriftType.BOOL,
+        entries: [[input.deviceId, true]],
+      },
+    },
+  ]);
+
+  const appended = encodeThriftStruct([
+    {
+      id: 1,
+      type: ThriftType.STRUCT,
+      value: decodeThriftStruct(innerJoin) ?? [],
+    },
+  ]);
+
+  // The signaling struct already wraps the outer envelope; rebuild
+  // the envelope with the appended struct inside the inner binary.
+  const innerSignaling = decodeCallSignal(signaling);
+  void innerSignaling;
+
+  const innerBytes = extractInnerBinary(signaling);
+  const combined = Buffer.concat([innerBytes, appended]);
+
+  return encodeThriftStruct([
+    { id: 1, type: ThriftType.BINARY, value: combined },
+    { id: 2, type: ThriftType.I32, value: 1 },
+  ]);
+}
+
+function extractInnerBinary(envelope: Buffer): Buffer {
+  const fields = decodeThriftStruct(envelope) ?? [];
+  const inner = fields.find((field) => field.id === 1);
+  return Buffer.isBuffer(inner?.value)
+    ? (inner.value as Buffer)
+    : Buffer.alloc(0);
 }

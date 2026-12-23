@@ -204,7 +204,11 @@ export function buildJoinRoomSignal(input: JoinRoomInput): Buffer {
   });
 
   const innerJoin = encodeThriftStruct([
-    { id: 1, type: ThriftType.BINARY, value: input.sdp },
+    {
+      id: 1,
+      type: ThriftType.STRUCT,
+      value: [{ id: 1, type: ThriftType.BINARY, value: input.sdp }],
+    },
     {
       id: 2,
       type: ThriftType.SET,

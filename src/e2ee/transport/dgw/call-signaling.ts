@@ -97,11 +97,6 @@ export function buildCallSignal(input: BuildCallSignalInput): Buffer {
     { id: 9, type: ThriftType.BINARY, value: input.deviceId },
     { id: 13, type: ThriftType.I32, value: 15 },
     { id: 18, type: ThriftType.I32, value: 5 },
-    {
-      id: 20,
-      type: ThriftType.STRUCT,
-      value: [{ id: 1, type: ThriftType.BINARY, value: input.selfId }],
-    },
     ...(input.extraFields ?? []),
     { id: 22, type: ThriftType.SET, value: [] },
   ];

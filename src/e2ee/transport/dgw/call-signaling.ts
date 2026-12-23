@@ -187,6 +187,7 @@ export function buildJoinRoomSignal(input: JoinRoomInput): Buffer {
   const signaling = buildCallSignal({
     type: CallSignalType.JOIN,
     roomId: "",
+    messageId: String(Math.floor(Math.random() * 9_000_000_000) + 1_000_000_000),
     serverInfoData: "",
     selfId: input.selfId,
     deviceId: input.deviceId,

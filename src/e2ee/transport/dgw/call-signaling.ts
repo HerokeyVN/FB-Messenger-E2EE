@@ -208,27 +208,17 @@ export function buildJoinRoomSignal(input: JoinRoomInput): Buffer {
     {
       id: 2,
       type: ThriftType.SET,
-      value: {
-        elemType: ThriftType.I32,
-        items: input.capabilities ?? [3, 6, 4, 11, 13, 7, 5, 8, 10],
-      },
+      value: input.capabilities ?? [3, 6, 4, 11, 13, 7, 5, 8, 10],
     },
     {
       id: 3,
       type: ThriftType.SET,
-      value: {
-        elemType: ThriftType.BINARY,
-        items: input.participantIds ?? [input.selfId],
-      },
+      value: input.participantIds ?? [input.selfId],
     },
     {
       id: 4,
       type: ThriftType.MAP,
-      value: {
-        keyType: ThriftType.BINARY,
-        valueType: ThriftType.BOOL,
-        entries: [[input.deviceId, true]],
-      },
+      value: new Map([[input.deviceId, true]]),
     },
   ]);
 

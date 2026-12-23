@@ -16,6 +16,8 @@ export * from "./store/device-repository.ts";
 export * from "./store/device-store.ts";
 export * from "./transport/binary/wa-binary.ts";
 export * from "./transport/dgw/dgw-socket.ts";
+export * from "./transport/dgw/thrift-compact.ts";
+export * from "./transport/dgw/call-signaling.ts";
 export * from "./transport/noise/noise-handshake.ts";
 export * from "./transport/noise/noise-socket.ts";
 export * from "./signal/prekey-manager.ts";

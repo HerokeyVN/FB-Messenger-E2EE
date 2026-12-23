@@ -174,7 +174,8 @@ export interface JoinRoomInput {
   sdp: string;
   selfId: string;
   deviceId: string;
-  participantIds?: string[];
+  peerId: string;
+  deviceUuids?: string[];
   capabilities?: number[];
 }
 
@@ -217,12 +218,112 @@ export function buildJoinRoomSignal(input: JoinRoomInput): Buffer {
     {
       id: 3,
       type: ThriftType.SET,
-      value: input.participantIds ?? [input.selfId],
+      value: [input.peerId],
     },
     {
       id: 4,
       type: ThriftType.MAP,
-      value: new Map([[input.deviceId, true]]),
+      value: new Map(
+        (input.deviceUuids ?? []).map((uuid) => [uuid, true])
+      ),
+    },
+    {
+      id: 5,
+      type: ThriftType.BINARY,
+      value: JSON.stringify({
+        AddParticipantEnabled: false,
+        GROUP_COWATCH: true,
+        MultipleVideoStreamsAllowed: true,
+        MW_AV_ESCALATION: true,
+        canApproveCollaborationSpaceJoinRequests: true,
+        cowatch: true,
+        screen_sharing: false,
+        sctpSecondPc: false,
+      }),
+    },
+    {
+      id: 9,
+      type: ThriftType.LIST,
+      value: [
+        [
+          {
+            id: 1,
+            type: ThriftType.STRUCT,
+            value: [
+              { id: 2, type: ThriftType.BINARY, value: "joining_context" },
+            ],
+          },
+          {
+            id: 3,
+            type: ThriftType.STRUCT,
+            value: [
+              {
+                id: 1,
+                type: ThriftType.STRUCT,
+                value: [
+                  {
+                    id: 1,
+                    type: ThriftType.BINARY,
+                    value: "joining_context",
+                  },
+                  {
+                    id: 2,
+                    type: ThriftType.BINARY,
+                    value: JSON.stringify({
+                      call_trigger: null,
+                      callable_post_id: null,
+                      calling_tags: 2,
+                      group_thread_id: null,
+                      ig_thread_id: null,
+                      link_url: null,
+                      live_broadcast_id: null,
+                      meeting_id: null,
+                      peer_id: input.peerId,
+                      server_info_data: null,
+                    }),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      ],
+    },
+    {
+      id: 13,
+      type: ThriftType.STRUCT,
+      value: [
+        {
+          id: 1,
+          type: ThriftType.MAP,
+          value: new Map(
+            (input.deviceUuids ?? []).map((uuid, index) => [
+              uuid,
+              [
+                { id: 1, type: ThriftType.TRUE, value: true },
+                { id: 5, type: ThriftType.I32, value: index },
+                { id: 6, type: ThriftType.I32, value: 0 },
+                { id: 8, type: ThriftType.I32, value: 0 },
+              ],
+            ])
+          ),
+        },
+      ],
+    },
+    {
+      id: 17,
+      type: ThriftType.STRUCT,
+      value: [
+        { id: 1, type: ThriftType.I32, value: 2 },
+        { id: 2, type: ThriftType.FALSE, value: false },
+        { id: 3, type: ThriftType.I32, value: 0 },
+      ],
+    },
+    { id: 19, type: ThriftType.I32, value: 2 },
+    {
+      id: 20,
+      type: ThriftType.STRUCT,
+      value: [{ id: 1, type: ThriftType.I32, value: 0 }],
     },
   ]);
 

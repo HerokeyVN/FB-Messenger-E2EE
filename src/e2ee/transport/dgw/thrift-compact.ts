@@ -82,6 +82,7 @@ function writeValue(out: number[], type: number, value: ThriftValue): void {
   switch (type) {
     case ThriftType.TRUE:
     case ThriftType.FALSE:
+      out.push(value ? ThriftType.TRUE : ThriftType.FALSE);
       return;
 
     case ThriftType.BYTE:
@@ -166,7 +167,13 @@ function writeStruct(out: number[], fields: ThriftStruct): void {
 
   for (const field of fields) {
     lastId = writeFieldHeader(out, lastId, field);
-    writeValue(out, field.type, field.value);
+
+    if (
+      field.type !== ThriftType.TRUE &&
+      field.type !== ThriftType.FALSE
+    ) {
+      writeValue(out, field.type, field.value);
+    }
   }
 
   out.push(ThriftType.STOP);
@@ -212,9 +219,8 @@ class Reader {
 function readValue(reader: Reader, type: number): ThriftValue {
   switch (type) {
     case ThriftType.TRUE:
-      return true;
     case ThriftType.FALSE:
-      return false;
+      return reader.byte() === ThriftType.TRUE;
     case ThriftType.BYTE:
       return reader.byte();
     case ThriftType.I16:
@@ -283,7 +289,14 @@ function readStruct(reader: Reader): ThriftStruct {
       delta === 0 ? Number(unzigzag(reader.varint())) : lastId + delta;
     lastId = id;
 
-    fields.push({ id, type, value: readValue(reader, type) });
+    const value =
+      type === ThriftType.TRUE
+        ? true
+        : type === ThriftType.FALSE
+          ? false
+          : readValue(reader, type);
+
+    fields.push({ id, type, value });
   }
 }
 
